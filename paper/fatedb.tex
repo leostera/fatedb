@@ -93,16 +93,13 @@
 \begin{abstract}
 \noindent
 Modern applications and autonomous agents increasingly represent application state, knowledge graphs, and world models as evolving graphs of typed facts, yet operating a dedicated graph database imposes always-on cluster costs, rigid upfront migrations, and cross-region read latency.
-We present \fdb{}, a serverless graph database deployed as a single Cloudflare Worker backed by SQLite Durable Objects, R2 object storage, and the edge Cache API.
-\fdb{} stores immutable, last-write-wins (LWW) fact tuples stamped with Hybrid Logical Clock (HLC) epochs, decouples horizontally scalable write partitions from dual EAV/AVE R2 index segments, provides causal read-your-writes and snapshot consistency via lightweight \code{ReadToken}s, supports conjunctive Datalog queries and reactive projections, and ships with an integrated Access-protected Console and code-first Model Context Protocol (MCP) sandbox.
+We present \fdb{}, a serverless graph database deployed as a single Cloudflare Worker backed by SQLite Durable Objects, R2 object storage, and the Workers Cache API.
+\fdb{} stores immutable, last-write-wins (LWW) fact tuples stamped with Hybrid Logical Clock (HLC) epochs and decouples horizontally growing write partitions (routed by Jump Consistent Hashing) from asynchronously flushed, immutable dual EAV/AVE index segments in R2.
+Stateless edge Workers evaluate conjunctive Datalog queries directly against cached R2 segments merged with bounded session write tails, providing causal read-your-writes and consistent multi-query snapshots via lightweight \code{ReadToken}s without routing reads through a central coordinator.
+On top of the storage engine, \fdb{} provides zero-cost live schema observation, reactive projections into downstream Workers, Queues, and R2 datasets, an Access-protected web Console, and a sandboxed code-first Model Context Protocol (MCP) interface.
 
-To establish high confidence in both distributed coordination and pure data-structure invariants, we pair \fdb{} with a four-layer mechanized verification stack:
-(1) 73 \spock{} specifications (181 models, 78 fixed models proved inductively with Z3) covering crash recovery, partition growth, shard splits, manifest publication, cache coherence, and projections;
-(2) closed-loop \code{vitest-spock} trace conformance tests across all 73 specifications;
-(3) five zero-\code{sorry}, zero-dependency Lean~4 modules verified by \code{leanchecker} proving unbounded HLC/token, LWW compaction, header-only schema observation, truncated segment-bound, and physical join-equivalence theorems; and
-(4) 162 \semguard{} Datalog architectural rules plus property-based tests.
-An adversarial bug-hunting campaign driven by these specifications and proofs uncovered and fixed 29 real production bugs across storage, Datalog matching, client SDK, MCP, and telemetry authorization---including a silent query block-skipping defect in truncated segment upper bounds exposed directly by formal monotonicity analysis.
-In live Cloudflare production benchmarks over a 1.57M-fact graph, \fdb{} serves flat 6--7\,ms median query latency from 250 to 8,000\,queries/s (0 errors, 0 wrong answers across 2.57M checks), scales writes to 99,052\,writes/s across 200 partitions, starts in 1\,ms, and scales to \$0 at idle.
+In live Cloudflare production benchmarks over a 1.57M-fact graph, \fdb{} serves flat 6--7\,ms median query latency from 250 to 8,000\,queries/s (0 errors and 0 wrong answers across 2.57M verified checks), scales writes to 99,052\,writes/s across 200 partitions, maintains 8\,ms read median and 97\,ms write p99 under mixed 2,000\,queries/s + 2,000\,writes/s load, starts in 1\,ms, and scales to \$0 at idle.
+To ensure the decoupled write, indexing, caching, and projection layers remain sound under restarts and partial failures, we also report on the mechanized \spock{}/Z3 and Lean~4 verification suite that accompanies the implementation.
 \end{abstract}
 
 \section{Introduction}
