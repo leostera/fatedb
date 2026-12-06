@@ -1,6 +1,6 @@
-// PartitionDO alarm liveness and archival/trimming across restarts and refused setAlarm
-// (packages/fatedb/src/storage/partition.ts, PartitionDO.alarm, watermark, scheduleCheck;
-// root.ts, GraphRootDO.ensureIndexing, notifyPartitions).
+// FatePartitionDO alarm liveness and archival/trimming across restarts and refused setAlarm
+// (packages/fatedb/src/storage/partition.ts, FatePartitionDO.alarm, watermark, scheduleCheck;
+// root.ts, FateGraphControlDO.ensureIndexing, notifyPartitions).
 //
 // A partition stores a row in epoch 1. The index shard indexes epoch 1 and the root publishes
 // watermark 1, notifying the partition (`indexed = 1`, root `notified = 1`). Before the token

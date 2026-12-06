@@ -12,9 +12,9 @@ import {
 import type { RootStatus } from "../../fatedb/src/storage/root.ts";
 import { accessConfig, authenticate, isCrossSiteWrite, isRefusal, refusal, type AccessEnv } from "./access.ts";
 
-export { PartitionDO } from "../../fatedb/src/storage/partition.ts";
-export { IndexShardDO } from "../../fatedb/src/storage/shard.ts";
-export { GraphRootDO } from "../../fatedb/src/storage/root.ts";
+export { FatePartitionDO } from "../../fatedb/src/storage/partition.ts";
+export { FateIndexShardDO } from "../../fatedb/src/storage/shard.ts";
+export { FateGraphControlDO } from "../../fatedb/src/storage/root.ts";
 
 export interface ApiEnv extends StorageEnv, AccessEnv {
   GIT_COMMIT: string;

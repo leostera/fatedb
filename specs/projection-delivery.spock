@@ -1,10 +1,10 @@
-// ProjectionDO incremental log delivery, chunk archival resumption, atomic cursor commit,
+// FateProjectionDO incremental log delivery, chunk archival resumption, atomic cursor commit,
 // wake-RPC tracking, retries, dead-lettering, and replay (RFD0016).
 //
 // Two rows (seq 1 and seq 2) are committed in a partition at epochs 1 and 2. After the root
 // publishes a manifest up to watermark 2, the partition may archive rows [1..2] together into a
-// single R2 chunk keyed by `first = 1` and delete them from SQLite. Meanwhile, ProjectionDO wakes
-// from GraphRootDO, reads log rows up to the published watermark, enqueues pending batches,
+// single R2 chunk keyed by `first = 1` and delete them from SQLite. Meanwhile, FateProjectionDO wakes
+// from FateGraphControlDO, reads log rows up to the published watermark, enqueues pending batches,
 // delivers them to a sink (which may fail until maxAttempts and move to dead_letters, then be
 // replayed once healthy), and may stop/start or restart mid-flight.
 //
@@ -14,7 +14,7 @@
 //      before archival, silently losing row 2.
 //   2. `ATOMIC_ENQUEUE = false`: advancing `last_seq` before durably persisting `pending_batches`
 //      loses entities if the DO restarts before delivery succeeds.
-//   3. `TRACK_WAKE = false`: GraphRootDO fire-and-forgets wake() without tracking notified
+//   3. `TRACK_WAKE = false`: FateGraphControlDO fire-and-forgets wake() without tracking notified
 //      watermark, so a dropped wake on the final manifest before idle leaves row 2 undelivered.
 
 const USE_CHUNK_CURSOR: Bool;
@@ -27,10 +27,10 @@ struct State {
     // Partition state: rows 1 and 2 exist; `archived` means chunk [1..2] (key=1) is in R2 and deleted from SQLite.
     published_wm: Int,
     archived: Bool,
-    // Root wake tracking: highest watermark root confirmed waking ProjectionDO for.
+    // Root wake tracking: highest watermark root confirmed waking FateProjectionDO for.
     root_notified_wm: Int,
     root_retry_alarm: Bool,
-    // ProjectionDO durable state.
+    // FateProjectionDO durable state.
     proj_alarm: Bool,
     stopped: Bool,
     last_seq: Int,
@@ -81,7 +81,7 @@ impl State {
         Self { ..self, archived: true }
     }
 
-    // Root successfully wakes ProjectionDO with current published_wm.
+    // Root successfully wakes FateProjectionDO with current published_wm.
     action root_wake_ok(self) -> State {
         require self.root_retry_alarm && self.root_notified_wm < self.published_wm;
         Self {
@@ -103,7 +103,7 @@ impl State {
         }
     }
 
-    // ProjectionDO reads the next unconsumed row <= published_wm (one row per step to expose
+    // FateProjectionDO reads the next unconsumed row <= published_wm (one row per step to expose
     // chunk archival interleaving between row 1 and row 2).
     action scan_next_row(self) -> State {
         require self.proj_alarm && !self.stopped && self.last_seq < self.published_wm;
@@ -150,7 +150,7 @@ impl State {
         Self { ..self, sink_failing: false }
     }
 
-    // ProjectionDO delivers pending (or volatile) batch when sink is healthy.
+    // FateProjectionDO delivers pending (or volatile) batch when sink is healthy.
     action deliver_ok(self) -> State {
         let batch = self.pending | self.volatile_batch;
         require self.proj_alarm && !self.stopped && batch != {} && !self.sink_failing;
@@ -164,7 +164,7 @@ impl State {
         }
     }
 
-    // ProjectionDO delivery fails because sink throws; retries up to MAX_ATTEMPTS then dead-letters.
+    // FateProjectionDO delivery fails because sink throws; retries up to MAX_ATTEMPTS then dead-letters.
     action deliver_fail(self) -> State {
         let batch = self.pending | self.volatile_batch;
         require self.proj_alarm && !self.stopped && batch != {} && self.sink_failing;

@@ -13,9 +13,9 @@ import { BUCKETS, bucketOf, type IndexedFact } from "../../src/storage/facts.js"
 import { epochOf } from "../../src/storage/keys.js";
 import { partitionLayout, type Layout } from "../../src/storage/layout.js";
 import { forgetLayouts, query, status, transact } from "../../src/storage/operations.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
 import { encodeSegment, type SegmentRef } from "../../src/storage/segment.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { callInternal, readInternal, sqlOf, writeInternal } from "../storage/support/graphs.js";
 import { refuseOnce, type Refusal } from "../storage/support/refuse.js";
 import {
@@ -52,7 +52,7 @@ describe("spock conformance: shards & compaction", () => {
       const w2 = await transact(testEnv, graph, { facts: [textFact("app:sf:2", "v2")] });
       clock.advance(200);
       let refusal: Refusal = { refused: 0 };
-      await runInDurableObject(shard, async (s: IndexShardDO) => {
+      await runInDurableObject(shard, async (s: FateIndexShardDO) => {
         refusal = refuseOnce(s, (q) => q.startsWith("INSERT INTO segments"));
         await expect(callInternal<Promise<unknown>>(s, "flush")).rejects.toThrow("storage refused");
       });
@@ -305,7 +305,7 @@ describe("spock conformance: shards & compaction", () => {
         merged_partial: false, merged_full: false,
       });
 
-      await runInDurableObject(shard, async (s: IndexShardDO) => {
+      await runInDurableObject(shard, async (s: FateIndexShardDO) => {
         await s.start({ graph, leaf: { depth: 0, prefix: 0 }, layout });
         const meta = readInternal<{ watermark: number; seq: number; facts: number }>(s, "meta");
         const buckets = readInternal<Map<number, SegmentRef[]>>(s, "buckets");
@@ -348,7 +348,7 @@ describe("spock conformance: shards & compaction", () => {
       const tiny0 = encodeSegment([mkFact(65_536, 0, false, "same")], 1);
       await testEnv.INDEX.put(r0.name, tiny0.bytes);
       const tinyRef: SegmentRef = { name: r0.name, ...tiny0.ref };
-      await runInDurableObject(shard, async (s: IndexShardDO) => {
+      await runInDurableObject(shard, async (s: FateIndexShardDO) => {
         const buckets = readInternal<Map<number, SegmentRef[]>>(s, "buckets");
         const refs = buckets.get(bucket) ?? [];
         const tail = refs[1];
@@ -406,7 +406,7 @@ describe("spock conformance: shards & compaction", () => {
         root_reported: [1, 2], root_reported_seq: 1, manifest: [1, 2], manifest_seq: 1, reader_segments: [], reader_age: -1,
       });
 
-      await runInDurableObject(shard, async (s: IndexShardDO) => {
+      await runInDurableObject(shard, async (s: FateIndexShardDO) => {
         await s.start({ graph, leaf: { depth: 0, prefix: 0 }, layout });
         const meta = readInternal<{ watermark: number; seq: number; facts: number }>(s, "meta");
         const buckets = readInternal<Map<number, SegmentRef[]>>(s, "buckets");
@@ -441,7 +441,7 @@ describe("spock conformance: shards & compaction", () => {
         await callInternal<Promise<void>>(s, "report");
         trace.step("report", { root_reported: [3], root_reported_seq: 2, retired_age: -1 });
 
-        await runInDurableObject(rootStub(testEnv, graph), (root: GraphRootDO) => root.alarm());
+        await runInDurableObject(rootStub(testEnv, graph), (root: FateGraphControlDO) => root.alarm());
         trace.step("publish_manifest", { manifest: [3], manifest_seq: 2 });
 
         await callInternal<Promise<void>>(s, "report");
@@ -519,7 +519,7 @@ describe("spock conformance: shards & compaction", () => {
       // Retract fact, flush on shard 1, compact bucket to empty, restart shard 1, report empty bucket -> manifest MUST NOT resurrect!
       await transact(testEnv, graph, { facts: [textFact("app:sp:1", "alive", field, true)] });
       await flushAndPublish(graph, clock, [0, 1]);
-      await runInDurableObject(shardStub(testEnv, graph, 1), async (s: IndexShardDO) => {
+      await runInDurableObject(shardStub(testEnv, graph, 1), async (s: FateIndexShardDO) => {
         // Confirm published graphWatermark so shard 1's compaction guard allows merging the retraction segment.
         await callInternal<Promise<void>>(s, "report");
         await callInternal<Promise<void>>(s, "compactOnce");
@@ -529,7 +529,7 @@ describe("spock conformance: shards & compaction", () => {
       await evictDurableObject(shardStub(testEnv, graph, 1));
       trace.step("s1_compact_empty_and_restart", { bucket1_active: false, s1_bucket1: -1 });
 
-      await runInDurableObject(shardStub(testEnv, graph, 1), (s: IndexShardDO) => callInternal<Promise<void>>(s, "report"));
+      await runInDurableObject(shardStub(testEnv, graph, 1), (s: FateIndexShardDO) => callInternal<Promise<void>>(s, "report"));
       trace.step("s1_report", { db_s1_reported: true, db_s1_bucket1: -1, mem_s1_reported: true, mem_s1_bucket1: -1 });
 
       clock.advance(1_100);
@@ -593,7 +593,7 @@ describe("spock conformance: shards & compaction", () => {
       expect(stBefore.shards[0]?.segments).toBe(1);
 
       let packedName = "";
-      await runInDurableObject(s0, async (s: IndexShardDO) => {
+      await runInDurableObject(s0, async (s: FateIndexShardDO) => {
         const rows = sqlOf(s).exec<{ name: string }>("SELECT DISTINCT name FROM segments WHERE retired_at IS NULL").toArray();
         packedName = rows[0]?.name ?? "";
       });
@@ -622,7 +622,7 @@ describe("spock conformance: shards & compaction", () => {
       });
       await flushAndPublish(graph, clock);
 
-      await runInDurableObject(s0, async (s: IndexShardDO) => {
+      await runInDurableObject(s0, async (s: FateIndexShardDO) => {
         const sql = sqlOf(s);
         await callInternal<Promise<void>>(s, "compactOnce");
         const b0Live = sql.exec<{ name: string }>("SELECT name FROM segments WHERE bucket = ? AND retired_at IS NULL AND retired_seq IS NULL", b0).toArray();
@@ -645,7 +645,7 @@ describe("spock conformance: shards & compaction", () => {
       await runDurableObjectAlarm(root);
       forgetLayouts();
 
-      await runInDurableObject(s1, async (s: IndexShardDO) => {
+      await runInDurableObject(s1, async (s: FateIndexShardDO) => {
         const b1Live = sqlOf(s).exec<{ name: string }>("SELECT name FROM segments WHERE bucket = ? AND retired_at IS NULL", b1).toArray();
         expect(b1Live).toHaveLength(1);
         expect(b1Live[0]?.name).not.toBe(packedName);
@@ -654,7 +654,7 @@ describe("spock conformance: shards & compaction", () => {
 
       // Now shard 0 runs deleteRetired(): deletes `packedName` from R2, while sibling shard 1
       // still serves b1's live fact from its isolated R2 segment!
-      await runInDurableObject(s0, async (s: IndexShardDO) => {
+      await runInDurableObject(s0, async (s: FateIndexShardDO) => {
         await callInternal<Promise<void>>(s, "deleteRetired");
       });
       expect(await testEnv.INDEX.head(packedName)).toBeNull();

@@ -1,4 +1,4 @@
-// IndexShardDO.flush() learning a grown partition layout with 0 txs on old partitions
+// FateIndexShardDO.flush() learning a grown partition layout with 0 txs on old partitions
 // (packages/fatedb/src/storage/shard.ts).
 //
 // After partition growth (1 -> 2 partitions), a write lands on new Partition 1 while old Partition 0

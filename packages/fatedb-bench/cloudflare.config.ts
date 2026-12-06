@@ -87,9 +87,9 @@ function apiWorker() {
         observability: { enabled: true, logs: { enabled: true, invocationLogs: true, headSamplingRate: 0.001 } },
         env: {
           ...access,
-          PARTITIONS: bindings.durableObject({ worker: API_NAME, exportName: "PartitionDO" }),
-          SHARDS: bindings.durableObject({ worker: API_NAME, exportName: "IndexShardDO" }),
-          ROOTS: bindings.durableObject({ worker: API_NAME, exportName: "GraphRootDO" }),
+          PARTITIONS: bindings.durableObject({ worker: API_NAME, exportName: "FatePartitionDO" }),
+          SHARDS: bindings.durableObject({ worker: API_NAME, exportName: "FateIndexShardDO" }),
+          ROOTS: bindings.durableObject({ worker: API_NAME, exportName: "FateGraphControlDO" }),
           INDEX: bindings.r2({ name: "fatedb-partitioned-index" }),
           INITIAL_PARTITIONS: bindings.text("16"),
           // A point measures the layout it made its graph with (PUT /v1/graphs/:id), so graphs here never grow.
@@ -102,9 +102,9 @@ function apiWorker() {
           VERSION: bindings.versionMetadata(),
         },
         exports: {
-          PartitionDO: exports.durableObject({ storage: "sqlite" }),
-          IndexShardDO: exports.durableObject({ storage: "sqlite" }),
-          GraphRootDO: exports.durableObject({ storage: "sqlite" }),
+          FatePartitionDO: exports.durableObject({ storage: "sqlite" }),
+          FateIndexShardDO: exports.durableObject({ storage: "sqlite" }),
+          FateGraphControlDO: exports.durableObject({ storage: "sqlite" }),
           // The first prototype's single indexer, replaced by index shards and a root: deleting the
           // class deletes its objects, and their alarms with them.
           IndexerDO: exports.durableObject({ state: "deleted" }),

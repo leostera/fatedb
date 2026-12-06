@@ -2,10 +2,10 @@
 // with the read token the test's session sent, and an operator's resize of the graph's root.
 import type FateDBService from "../../../src/server/index.js";
 import type { FactInput, Result } from "../../../src/index.js";
-import type { GraphRootDO } from "../../../src/storage/root.js";
+import type { FateGraphControlDO } from "../../../src/storage/root.js";
 import { json, parse } from "./tagged-json.js";
 
-type Env = { DB: Service<FateDBService>; ROOTS: DurableObjectNamespace<GraphRootDO> };
+type Env = { DB: Service<FateDBService>; ROOTS: DurableObjectNamespace<FateGraphControlDO> };
 type Body = { graphId: string; facts?: FactInput[]; clientRequestToken?: string; readToken?: string; query?: string; consistency?: "own-writes" | "snapshot"; partitions?: number };
 
 /** An answer as the test reads it: its value, or its failure with status 400. */

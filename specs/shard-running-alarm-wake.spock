@@ -1,7 +1,7 @@
-// IndexShardDO.start() racing an executing alarm() under workerd alarm semantics
+// FateIndexShardDO.start() racing an executing alarm() under workerd alarm semantics
 // (packages/fatedb/src/storage/shard.ts).
 //
-// When IndexShardDO.alarm() finishes an idle flush (`txs == 0`, `!open`, `!behind`) and is about
+// When FateIndexShardDO.alarm() finishes an idle flush (`txs == 0`, `!open`, `!behind`) and is about
 // to exit without calling `setAlarm`, a concurrent `start({ immediate: true })` may arrive while
 // `alarm()` is still running:
 //   - `TRACK_RUNNING_ALARM = false`: `start()` calls `getAlarm()`, sees the running alarm's time

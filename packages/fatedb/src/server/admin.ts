@@ -480,7 +480,7 @@ async function requireWrite(env: AdminEnv, clientId: string, graphId: string): P
   if (!(await permissions(env, clientId, graphId)).includes("write")) throw new GraphAuthorizationError();
 }
 
-/** All projections configured for `graphId`, with their live state from ProjectionDO. */
+/** All projections configured for `graphId`, with their live state from FateProjectionDO. */
 export async function listProjections(env: AdminEnv, clientId: string, graphId: string): Promise<ProjectionState[]> {
   await permissions(env, clientId, graphId);
   const matching = readProjectionsConfig(env.PROJECTIONS_CONFIG).filter((c) => projectionMatchesGraph(c, graphId));

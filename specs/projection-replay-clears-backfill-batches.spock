@@ -1,4 +1,4 @@
-// ProjectionDO.backfillFromLog / replayFromStart pending queue cleanup
+// FateProjectionDO.backfillFromLog / replayFromStart pending queue cleanup
 // (packages/fatedb/src/storage/projection.ts).
 //
 // When an operator invokes `replayFromStart()` or `backfill({ since: ts })` while an index

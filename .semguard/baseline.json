@@ -9,23 +9,23 @@
     {
       "rule": "typescript/no-await-in-loop",
       "bindings": {},
-      "count": 48
+      "count": 54
     },
     {
       "rule": "typescript/no-console",
       "bindings": {
-        "Call": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerGrowth~e79",
-        "Console": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerGrowth~e82",
-        "Member": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerGrowth~e80",
+        "Call": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerGrowth~e79",
+        "Console": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerGrowth~e82",
+        "Member": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerGrowth~e80",
         "Method": "info"
       }
     },
     {
       "rule": "typescript/no-console",
       "bindings": {
-        "Call": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerSplit~e60",
-        "Console": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerSplit~e63",
-        "Member": "packages/fatedb/src/storage/root.ts#GraphRootDO.considerSplit~e61",
+        "Call": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerSplit~e60",
+        "Console": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerSplit~e63",
+        "Member": "packages/fatedb/src/storage/root.ts#FateGraphControlDO.considerSplit~e61",
         "Method": "info"
       }
     },

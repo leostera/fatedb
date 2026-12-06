@@ -1,4 +1,4 @@
-// ProjectionDO: durable watermark-driven change delivery, retries, dead-letter queue,
+// FateProjectionDO: durable watermark-driven change delivery, retries, dead-letter queue,
 // start/stop, replay, backfill, and built-in R2 JSON export (RFD0016).
 //
 // Invariants modeled in specs/projection-delivery.spock and specs/projection-backfill.spock:
@@ -128,7 +128,7 @@ type NewEvent = Readonly<{
 
 export type { BackfillInput, IdentityInput, ReplayDeadLettersInput, WakeInput } from "./environment.js";
 
-export class ProjectionDO extends DurableObject<StorageEnv> implements ProjectionRpc {
+export class FateProjectionDO extends DurableObject<StorageEnv> implements ProjectionRpc {
   private readonly sql = this.ctx.storage.sql;
   private meta: ProjectionMeta | null = null;
   private readonly cursors = new Map<number, PartitionCursor>();
@@ -368,11 +368,13 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
     await this.alarms.tick(Math.max(at, Date.now() + IDLE_ALARM_GAP_MS));
   }
 
-  /** Called by GraphRootDO after publishing a manifest. Idempotent and safe under retries. */
+  /** Called by FateGraphControlDO after publishing a manifest. Idempotent and safe under retries. */
   async wake(input: WakeInput): Promise<void> {
     const meta = this.ensureMeta(input.graph, input.projection);
-    const nextWatermark = Math.max(meta.knownWatermark, input.watermark);
-    const nextPartitions = Math.max(meta.knownPartitions, input.partitions);
+    const incomingWatermark = typeof input.watermark === "number" && Number.isFinite(input.watermark) ? input.watermark : 0;
+    const incomingPartitions = typeof input.partitions === "number" && Number.isFinite(input.partitions) ? input.partitions : 0;
+    const nextWatermark = Math.max(meta.knownWatermark, incomingWatermark);
+    const nextPartitions = Math.max(meta.knownPartitions, incomingPartitions);
     if (nextWatermark !== meta.knownWatermark || nextPartitions !== meta.knownPartitions) {
       this.storeMeta({ ...meta, knownWatermark: nextWatermark, knownPartitions: nextPartitions });
     }
@@ -615,6 +617,13 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
         }
         this.recordEvent({ at: now, kind: "dead_letters_replayed", reason: "replay", entityCount: rows.length, detail: `${rows.length} dead-letter batch${rows.length === 1 ? "" : "es"}` });
       });
+      if (this.env.SPOCK_TRACE !== undefined) {
+        await traceSpock(this.env, input.graph, "projection.dlq_replay", {
+          projection: input.projection,
+          replayed: rows.length,
+          generation: this.generation,
+        });
+      }
       if (this.requireMeta().status === "running") await this.ensureAlarmSoon(now);
     }
     return { replayed: rows.length, state: await this.status(input) };
@@ -877,7 +886,7 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
       let cursor: PartitionCursor = { ...prior };
       let changed = false;
 
-      // Ask PartitionDO first so we only issue R2 Class A LIST calls when rows past cursor.lastSeq
+      // Ask FatePartitionDO first so we only issue R2 Class A LIST calls when rows past cursor.lastSeq
       // were actually archived to R2 chunks (specs/projection-delivery.spock).
       let page = await partitionStub(this.env, graph, p).logRows({ after: cursor.lastSeq, limit: ROWS_PER_PARTITION_TICK });
       let hitFutureChunk = false;
@@ -1098,7 +1107,21 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
         }
         // Abort committing stale delivery accounting if replayFromStart() or backfill reset
         // this projection while the sink RPC was in flight (specs/projection-delivery-generation.spock).
-        if (this.generation !== generationAtStart) return;
+        if (this.generation !== generationAtStart) {
+          if (this.env.SPOCK_TRACE !== undefined) {
+            await traceSpock(this.env, beforeDelivery.graph, "projection.deliver", {
+              projection: config.name,
+              deliveryId: row.delivery_id,
+              reason: row.reason,
+              watermark: row.watermark,
+              outcome: "stale_abort",
+              generation: this.generation,
+              startedGen: generationAtStart,
+              status: this.requireMeta().status,
+            });
+          }
+          return;
+        }
         const doneAt = Date.now();
         const fresh = this.requireMeta();
         const nextMeta: ProjectionMeta = {
@@ -1124,8 +1147,36 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
           });
         });
         this.meta = nextMeta;
+        if (this.env.SPOCK_TRACE !== undefined) {
+          await traceSpock(this.env, nextMeta.graph, "projection.deliver", {
+            projection: config.name,
+            deliveryId: row.delivery_id,
+            reason: row.reason,
+            watermark: row.watermark,
+            outcome: "ok",
+            attempts: row.attempts + 1,
+            generation: this.generation,
+            startedGen: generationAtStart,
+            status: nextMeta.status,
+            deliveredBatches: nextMeta.deliveredBatches,
+          });
+        }
       } catch (error) {
-        if (this.generation !== generationAtStart) return;
+        if (this.generation !== generationAtStart) {
+          if (this.env.SPOCK_TRACE !== undefined) {
+            await traceSpock(this.env, beforeDelivery.graph, "projection.deliver", {
+              projection: config.name,
+              deliveryId: row.delivery_id,
+              reason: row.reason,
+              watermark: row.watermark,
+              outcome: "stale_abort",
+              generation: this.generation,
+              startedGen: generationAtStart,
+              status: this.requireMeta().status,
+            });
+          }
+          return;
+        }
         const message = error instanceof Error ? error.message : String(error);
         const attempts = row.attempts + 1;
         const failedAt = Date.now();
@@ -1168,6 +1219,19 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
             });
           });
           this.meta = nextMeta;
+          if (this.env.SPOCK_TRACE !== undefined) {
+            await traceSpock(this.env, nextMeta.graph, "projection.deliver", {
+              projection: config.name,
+              deliveryId: row.delivery_id,
+              reason: row.reason,
+              watermark: row.watermark,
+              outcome: "retry",
+              attempts,
+              generation: this.generation,
+              startedGen: generationAtStart,
+              status: nextMeta.status,
+            });
+          }
         } else if (config.deadLetter) {
           const nextMeta: ProjectionMeta = {
             ...fresh,
@@ -1195,6 +1259,19 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
             });
           });
           this.meta = nextMeta;
+          if (this.env.SPOCK_TRACE !== undefined) {
+            await traceSpock(this.env, nextMeta.graph, "projection.deliver", {
+              projection: config.name,
+              deliveryId: row.delivery_id,
+              reason: row.reason,
+              watermark: row.watermark,
+              outcome: "dlq",
+              attempts,
+              generation: this.generation,
+              startedGen: generationAtStart,
+              status: nextMeta.status,
+            });
+          }
         } else {
           // Never overwrite an explicit operator stop() into error (specs/projection-delivery-generation.spock).
           const nextMeta: ProjectionMeta = {
@@ -1223,6 +1300,19 @@ export class ProjectionDO extends DurableObject<StorageEnv> implements Projectio
             });
           });
           this.meta = nextMeta;
+          if (this.env.SPOCK_TRACE !== undefined) {
+            await traceSpock(this.env, nextMeta.graph, "projection.deliver", {
+              projection: config.name,
+              deliveryId: row.delivery_id,
+              reason: row.reason,
+              watermark: row.watermark,
+              outcome: "error",
+              attempts,
+              generation: this.generation,
+              startedGen: generationAtStart,
+              status: nextMeta.status,
+            });
+          }
           return;
         }
       }

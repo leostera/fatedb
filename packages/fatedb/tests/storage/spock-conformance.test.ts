@@ -26,7 +26,7 @@ function getTestEnv(): StorageEnv {
 const testEnv = getTestEnv();
 
 describe("vitest-spock workerd conformance", () => {
-  it("real PartitionDO writes, idempotent replay, conflict, and causal ordering conform to specs/write-ordering-idempotency.spock", async () => {
+  it("real FatePartitionDO writes, idempotent replay, conflict, and causal ordering conform to specs/write-ordering-idempotency.spock", async () => {
     const storageEnv = testEnv;
     const graphId = "spock-worker-writes";
     await createGraph(storageEnv, graphId, {});
@@ -107,7 +107,7 @@ describe("vitest-spock workerd conformance", () => {
     await expect(session).toConformTo("specs/manifest-monotonicity.spock", { model: "fixed" });
   });
 
-  it("ProjectionDO lifecycle check runs inside project=worker with runDurableObjectAlarm", async () => {
+  it("FateProjectionDO lifecycle check runs inside project=worker with runDurableObjectAlarm", async () => {
     const storageEnv = testEnv;
     const graph = "proj-r2";
     const projection = "r2-all";

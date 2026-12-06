@@ -35,11 +35,11 @@ import { outcomeOfError, outcomeOfFailure, recordCall } from "./telemetry.js";
 const loadMcp = () => import("./mcp.js");
 const loadConsole = () => import("./console.js");
 
-export { PartitionDO } from "../storage/partition.js";
-export { IndexShardDO } from "../storage/shard.js";
-export { GraphRootDO } from "../storage/root.js";
-export { ProjectionDO } from "../storage/projection.js";
-export { TelemetryDO } from "./telemetry-do.js";
+export { FatePartitionDO } from "../storage/partition.js";
+export { FateIndexShardDO } from "../storage/shard.js";
+export { FateGraphControlDO } from "../storage/root.js";
+export { FateProjectionDO } from "../storage/projection.js";
+export { FateTelemetryDO } from "./telemetry-do.js";
 export type { GraphGrants, GraphPermission } from "./authorization.js";
 
 /**

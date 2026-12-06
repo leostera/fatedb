@@ -14,18 +14,18 @@ type Answer = { rows: unknown[]; watermark: number; consistency: string; readTok
 
 /** A graph's storage, as one service Worker binds it: small partitions and token window, and no index checks. */
 const storage = (worker: string) => ({
-  PARTITIONS: { type: "durable-object" as const, worker, exportName: "PartitionDO" },
-  SHARDS: { type: "durable-object" as const, worker, exportName: "IndexShardDO" },
-  ROOTS: { type: "durable-object" as const, worker, exportName: "GraphRootDO" },
+  PARTITIONS: { type: "durable-object" as const, worker, exportName: "FatePartitionDO" },
+  SHARDS: { type: "durable-object" as const, worker, exportName: "FateIndexShardDO" },
+  ROOTS: { type: "durable-object" as const, worker, exportName: "FateGraphControlDO" },
   INDEX: { type: "r2" as const },
   INITIAL_PARTITIONS: { type: "text" as const, value: "4" },
   TOKEN_WINDOW_MS: { type: "text" as const, value: "10000" },
   INDEX_CHECK_MS: { type: "text" as const, value: "600000" },
 });
 const storageExports = {
-  PartitionDO: { type: "durable-object" as const, storage: "sqlite" as const },
-  IndexShardDO: { type: "durable-object" as const, storage: "sqlite" as const },
-  GraphRootDO: { type: "durable-object" as const, storage: "sqlite" as const },
+  FatePartitionDO: { type: "durable-object" as const, storage: "sqlite" as const },
+  FateIndexShardDO: { type: "durable-object" as const, storage: "sqlite" as const },
+  FateGraphControlDO: { type: "durable-object" as const, storage: "sqlite" as const },
 };
 
 // Finite native RPC over real partitions, index shards and R2, with no mocked RpcTarget or transport.

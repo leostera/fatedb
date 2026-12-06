@@ -1,9 +1,9 @@
 // Discriminating regressions for six storage invariants uncovered by spock and chaos testing:
-//   1. GraphRootDO.report persists shard_reports before taking them in memory.
-//   2. GraphRootDO.alarm never overwrites R2's manifest with a lower watermark after a failed SQL update.
-//   3. IndexShardDO.deleteRetired waits for a manifest past compaction before starting RETIRE_AFTER_MS.
-//   4. GraphRootDO.manifestBuckets never resurrects a compacted-empty bucket from a pre-split shard.
-//   5. PartitionDO.flush commits multi-row batches atomically in SQLite and memory.
+//   1. FateGraphControlDO.report persists shard_reports before taking them in memory.
+//   2. FateGraphControlDO.alarm never overwrites R2's manifest with a lower watermark after a failed SQL update.
+//   3. FateIndexShardDO.deleteRetired waits for a manifest past compaction before starting RETIRE_AFTER_MS.
+//   4. FateGraphControlDO.manifestBuckets never resurrects a compacted-empty bucket from a pre-split shard.
+//   5. FatePartitionDO.flush commits multi-row batches atomically in SQLite and memory.
 //   6. Segment AVE lookup stays sorted and finds text values containing NUL (\u0000).
 
 import { env, evictDurableObject, runInDurableObject } from "cloudflare:test";
@@ -16,10 +16,10 @@ import { epochOf } from "../../src/storage/keys.js";
 import { partitionLayout, type Layout } from "../../src/storage/layout.js";
 import type { Manifest } from "../../src/storage/manifest.js";
 import { createGraph, forgetLayouts, query, schema, status, transact } from "../../src/storage/operations.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
 import { avePrefix, blocksFor, encodeSegment, entriesUnder, type SegmentRef } from "../../src/storage/segment.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { callInternal, getTestEnv, readInternal, sqlOf, writeInternal } from "./support/graphs.js";
 import { refuseOnce, type Refusal } from "./support/refuse.js";
 
@@ -59,7 +59,7 @@ describe("storage invariants", () => {
     const shard0 = layout?.shards[0];
     if (priorWm === undefined || shard0 === undefined) throw new Error("expected shard 0 state");
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(root, async (r: GraphRootDO) => {
+    await runInDurableObject(root, async (r: FateGraphControlDO) => {
       refusal = refuseOnce(r, (q) => q.startsWith("INSERT INTO shard_reports"));
       await expect(r.report({
         graph, leaf: shard0, watermark: priorWm + 100, facts: 99, buckets: {},
@@ -79,7 +79,7 @@ describe("storage invariants", () => {
     const targetWm = epochOf(second.key.ts) + 10;
 
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(root, async (r: GraphRootDO) => {
+    await runInDurableObject(root, async (r: FateGraphControlDO) => {
       const shard0 = (await r.status()).layout?.shards[0];
       if (shard0 === undefined) throw new Error("expected shard 0");
       await r.report({ graph, leaf: shard0, watermark: targetWm, facts: 2, buckets: {} });
@@ -113,7 +113,7 @@ describe("storage invariants", () => {
 
     const layout = await rootStub(testEnv, graph).layout({ graph });
     const shard = shardStub(testEnv, graph, 0);
-    await runInDurableObject(shard, async (s: IndexShardDO) => {
+    await runInDurableObject(shard, async (s: FateIndexShardDO) => {
       await s.start({ graph, leaf: { depth: 0, prefix: 0 }, layout });
       const meta = readInternal<{ watermark: number; seq: number; facts: number }>(s, "meta");
       const buckets = readInternal<Map<number, SegmentRef[]>>(s, "buckets");
@@ -154,7 +154,7 @@ describe("storage invariants", () => {
       // Now let report succeed, root publish manifest, and shard report again to learn manifest confirmed.
       writeInternal(s, "report", origReport);
       await sh.report();
-      await runInDurableObject(rootStub(testEnv, graph), (root: GraphRootDO) => root.alarm());
+      await runInDurableObject(rootStub(testEnv, graph), (root: FateGraphControlDO) => root.alarm());
       await sh.report();
       // Now backdate retired_at past grace period and deleteRetired: segments MUST be reclaimed!
       sh.sql.exec("UPDATE segments SET retired_at = retired_at - 120000 WHERE retired_at IS NOT NULL");
@@ -170,7 +170,7 @@ describe("storage invariants", () => {
     const layout = await root.layout({ graph });
     // Pick a bucket owned by shard 1 after splitting shard 0 (any odd bucket, e.g. bucket 1).
     const staleRef: SegmentRef = { name: `graphs/${graph}/segments/1/stale.seg`, facts: 1, bytes: 100, headerBytes: 50, minEpoch: 1, maxEpoch: 1 };
-    await runInDurableObject(root, async (r: GraphRootDO) => {
+    await runInDurableObject(root, async (r: FateGraphControlDO) => {
       // Shard 0 reports depth 0 with bucket 1 = [staleRef].
       await r.report({ graph, leaf: { depth: 0, prefix: 0 }, watermark: 10, facts: 1, buckets: { "1": [staleRef] } });
       // Split shard 0 into (1, 0) and (1, 1).
@@ -196,7 +196,7 @@ describe("storage invariants", () => {
     const f1 = makeDraft("app:big:1");
     const f2 = makeDraft("app:big:2");
 
-    await runInDurableObject(stub, async (p: PartitionDO) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO) => {
       // Refuse the 3rd INSERT INTO log: insert 1 is a tiny warmup batch (holds flushing=true so f1
       // and f2 queue into ONE 2-row group commit batch); insert 2 is row 1 (f1); insert 3 is row 2 (f2).
       let inserts = 0;
@@ -255,11 +255,11 @@ describe("storage invariants", () => {
     expect(lookup("a")).toHaveLength(1);
   });
 
-  it("rejects PartitionDO.alarm when rescheduling its own check alarm is refused", async () => {
+  it("rejects FatePartitionDO.alarm when rescheduling its own check alarm is refused", async () => {
     const graph = await freshGraph(1, 1);
     await transact(testEnv, graph, { facts: [fact("app:task:1", "open")] });
     const stub = partitionStub(testEnv, graph, 0);
-    await runInDurableObject(stub, async (p: PartitionDO, state) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO, state) => {
       const origSetAlarm = state.storage.setAlarm.bind(state.storage);
       let refused = 0;
       writeInternal(state.storage, "setAlarm", () => {
@@ -267,7 +267,7 @@ describe("storage invariants", () => {
         return Promise.reject(new Error("setAlarm refused (test)"));
       });
       try {
-        await expect(p.alarm(), "PartitionDO.alarm resolved despite refused setAlarm").rejects.toThrow("setAlarm refused");
+        await expect(p.alarm(), "FatePartitionDO.alarm resolved despite refused setAlarm").rejects.toThrow("setAlarm refused");
         expect(refused).toBe(1);
       } finally {
         state.storage.setAlarm = origSetAlarm;
@@ -280,9 +280,9 @@ describe("storage invariants", () => {
     const first = await transact(testEnv, graph, { facts: [fact("app:task:1", "open")] });
     await waitForWatermark(graph, epochOf(first.key.ts));
     const stub = partitionStub(testEnv, graph, 0);
-    // Evict PartitionDO: in-memory `indexed` resets to 0 while root has already published & notified.
+    // Evict FatePartitionDO: in-memory `indexed` resets to 0 while root has already published & notified.
     await evictDurableObject(stub);
-    await runInDurableObject(stub, async (p: PartitionDO) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO) => {
       const rows = readInternal<{ createdAt: number }[]>(p, "rows");
       const sql = sqlOf(p);
       // Age the row past the token window so trim is eligible once `indexed` is known.
@@ -293,12 +293,12 @@ describe("storage invariants", () => {
     });
   });
 
-  it("performs zero SQLite mutations when PartitionDO cold-boots for read-only calls", async () => {
+  it("performs zero SQLite mutations when FatePartitionDO cold-boots for read-only calls", async () => {
     const graph = await freshGraph(1, 1);
     await transact(testEnv, graph, { facts: [fact("app:task:1", "open")] });
     const stub = partitionStub(testEnv, graph, 0);
     await evictDurableObject(stub);
-    await runInDurableObject(stub, async (p: PartitionDO) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO) => {
       const sql = sqlOf(p);
       const writes: string[] = [];
       const origExec = sql.exec.bind(sql);
@@ -319,7 +319,7 @@ describe("storage invariants", () => {
     });
   });
 
-  it("aborts PartitionDO when ctx.storage.sync rejects after adopting a flushed batch into memory", async () => {
+  it("aborts FatePartitionDO when ctx.storage.sync rejects after adopting a flushed batch into memory", async () => {
     const graph = await freshGraph(1, 1);
     const layout = partitionLayout(await rootStub(testEnv, graph).layout({ graph }));
     const stub = partitionStub(testEnv, graph, 0);
@@ -327,7 +327,7 @@ describe("storage invariants", () => {
     expect(parsed.ok).toBe(true);
     const facts = parsed.ok ? parsed.value : [];
 
-    await runInDurableObject(stub, async (p: PartitionDO, state) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO, state) => {
       const origSync = state.storage.sync.bind(state.storage);
       const origAbort = state.abort.bind(state);
       let aborted: string | undefined;
@@ -381,7 +381,7 @@ describe("storage invariants", () => {
 
     // Force compaction on bucket0 and confirm retirement past RETIRE_AFTER_MS.
     const shard = shardStub(testEnv, graph, 0);
-    await runInDurableObject(shard, async (s: IndexShardDO) => {
+    await runInDurableObject(shard, async (s: FateIndexShardDO) => {
       const sql = sqlOf(s);
       await callInternal(s, "compactOnce");
       sql.exec("UPDATE segments SET retired_at = ? WHERE bucket = ? AND (retired_seq IS NOT NULL OR retired_at IS NOT NULL)", Date.now() - 120_000, bucket0);
@@ -398,7 +398,7 @@ describe("storage invariants", () => {
     const first = await transact(testEnv, graph, { facts: [fact("app:coal:1", "v1")] });
     await waitForWatermark(graph, epochOf(first.key.ts));
     const stub = partitionStub(testEnv, graph, 0);
-    await runInDurableObject(stub, async (p: PartitionDO) => {
+    await runInDurableObject(stub, async (p: FatePartitionDO) => {
       const pEnv = readInternal<Record<string, unknown>>(p, "env");
       const origWindow = pEnv["TOKEN_WINDOW_MS"];
       pEnv["TOKEN_WINDOW_MS"] = "300000";

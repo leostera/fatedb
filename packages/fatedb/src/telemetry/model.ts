@@ -23,7 +23,7 @@ export const OBSERVABILITY_RANGES: Readonly<Record<ObservabilityRange, Readonly<
   "7d": { ms: 7 * 86_400_000, stepMs: 3_600_000, tierSec: 300 },
 };
 
-/** Retention windows for the two storage tiers in TelemetryDO. */
+/** Retention windows for the two storage tiers in FateTelemetryDO. */
 export const FINE_RETENTION_MS = 2 * 3_600_000;
 export const COARSE_RETENTION_MS = 7 * 86_400_000 + 3_600_000;
 
@@ -90,7 +90,7 @@ export type ObservabilityFilters = Readonly<{
   outcome?: string;
 }>;
 
-/** Compact aggregated traffic cell shipped from a Worker isolate to TelemetryDO. */
+/** Compact aggregated traffic cell shipped from a Worker isolate to FateTelemetryDO. */
 export type TrafficCellDelta = Readonly<{
   at: number;
   graph: string;
@@ -102,7 +102,7 @@ export type TrafficCellDelta = Readonly<{
   hist: readonly number[];
 }>;
 
-/** Compact aggregated query-shape cell shipped from a Worker isolate to TelemetryDO. */
+/** Compact aggregated query-shape cell shipped from a Worker isolate to FateTelemetryDO. */
 export type QueryShapeDelta = Readonly<{
   at: number;
   id: string;

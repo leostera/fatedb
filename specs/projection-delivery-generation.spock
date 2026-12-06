@@ -1,4 +1,4 @@
-// ProjectionDO.deliverDueBatches generation & stop guard across async sink RPCs
+// FateProjectionDO.deliverDueBatches generation & stop guard across async sink RPCs
 // (packages/fatedb/src/storage/projection.ts).
 //
 // While deliverDueBatches awaits deliverToWorker / deliverToR2, operator RPCs (`stop()` or

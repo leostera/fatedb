@@ -29,7 +29,7 @@
 \pagestyle{fancy}
 \setlength{\headheight}{19pt}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\textsc{FateDB: A Serverless Edge Graph Database with Mechanized Verification}}
+\fancyhead[L]{\footnotesize\textsc{FateDB: A Serverless Edge Graph Database for Agentic Scale}}
 \fancyhead[R]{\footnotesize\textsc{L. Ostera}}
 \fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.4pt}
@@ -82,11 +82,10 @@
 \begin{document}
 
 \begin{center}
-  {\LARGE\bfseries FateDB: A Serverless Edge Graph Database\\[4pt]
-  with Mechanized Protocol and Algorithmic Verification}\\[12pt]
+  {\LARGE\bfseries FateDB: A Serverless Edge Graph Database for Agentic Scale}\\[12pt]
   {\large Leandro Ostera}\\[4pt]
   {\small\texttt{leandro@ostera.io} \quad$\cdot$\quad \url{https://fatedb.leostera.dev}}\\[4pt]
-  {\small Technical Report \quad$\cdot$\quad Version 0.10 \quad$\cdot$\quad 2026}
+  {\small Technical Report \quad$\cdot$\quad Version 0.11 \quad$\cdot$\quad 2026}
 \end{center}
 
 \vspace{4pt}
@@ -191,14 +190,14 @@ A \fdb{} deployment is a single Cloudflare Worker exporting five Durable Object 
   \node[box, minimum width=62mm] (edge) at (0, 4.3) {Stateless Edge Worker\\(\code{HTTP / RPC / Console / MCP})};
 
   % Row 2: Planar data-flow order (Partition -> Shard -> Root)
-  \node[do, minimum width=34mm] (part) at (-5.2, 2.0) {\code{PartitionDO} ($0\dots P{-}1$)\\SQLite WAL + Tokens};
-  \node[do, minimum width=36mm] (shard) at (0, 2.0) {\code{IndexShardDO}\\EAV/AVE + LWW Compact};
-  \node[do, minimum width=30mm] (root) at (5.1, 2.0) {\code{GraphRootDO}\\Layout + Manifests};
+  \node[do, minimum width=34mm] (part) at (-5.2, 2.0) {\code{FatePartitionDO} ($0\dots P{-}1$)\\SQLite WAL + Tokens};
+  \node[do, minimum width=36mm] (shard) at (0, 2.0) {\code{FateIndexShardDO}\\EAV/AVE + LWW Compact};
+  \node[do, minimum width=30mm] (root) at (5.1, 2.0) {\code{FateGraphControlDO}\\Layout + Manifests};
 
   % Row 3: Cache | R2 | Projections + Telemetry
   \node[box, minimum width=34mm] (cache) at (-5.2, -0.6) {Isolate LRU +\\Workers Cache API};
   \node[store, minimum width=52mm] (r2) at (0, -0.6) {Cloudflare R2 (\code{INDEX})\\Immutable Segments + Manifest + Log};
-  \node[do, minimum width=35mm] (proj) at (5.1, -0.6) {\code{ProjectionDO} \&\\ \code{TelemetryDO} (\code{durability})};
+  \node[do, minimum width=35mm] (proj) at (5.1, -0.6) {\code{FateProjectionDO} \&\\ \code{FateTelemetryDO} (\code{durability})};
 
   % Top -> Middle (zero crossings)
   \draw[arr] (edge.south west) -- node[lbl, pos=0.5]{write / tail} (part.north);
@@ -214,32 +213,32 @@ A \fdb{} deployment is a single Cloudflare Worker exporting five Durable Object 
   \draw[arr] (root.south west) -- node[lbl, pos=0.48]{manifest} (r2.north east);
   \draw[darr] (root.south) -- node[lbl, pos=0.5]{wake} (proj.north);
 
-  % Outer read path & bottom horizontal reads (zero crossings, wide clearance around PartitionDO)
+  % Outer read path & bottom horizontal reads (zero crossings, wide clearance around FatePartitionDO)
   \draw[darr] (edge.west) .. controls (-8.1, 4.0) and (-8.1, 0.1) .. node[lbl, pos=0.24, above]{ranged GET} (cache.west);
   \draw[darr] (cache.east) -- (r2.west);
   \draw[darr] (proj.west) -- (r2.east);
 \end{tikzpicture}
-\caption{FateDB serverless architecture (planar view). Writes commit to SQLite WALs in \code{PartitionDO}; \code{IndexShardDO} pulls handoffs and writes dual-order immutable segments to R2; \code{GraphRootDO} publishes monotonic manifests and wakes projections; stateless edge Workers read from R2 via the per-isolate LRU and Workers Cache API merged with bounded session tails.}
+\caption{FateDB serverless architecture (planar view). Writes commit to SQLite WALs in \code{FatePartitionDO}; \code{FateIndexShardDO} pulls handoffs and writes dual-order immutable segments to R2; \code{FateGraphControlDO} publishes monotonic manifests and wakes projections; stateless edge Workers read from R2 via the per-isolate LRU and Workers Cache API merged with bounded session tails.}
 \label{fig:arch}
 \end{figure}
 
-\paragraph{Write Plane (\code{PartitionDO}).}
+\paragraph{Write Plane (\code{FatePartitionDO}).}
 Each partition DO maintains an append-only SQLite log (\code{tx\_log}) and an idempotency table (\code{client\_tokens}).
 Under sustained write load ($\ge 10$\,writes/s), adaptive group commit lingers up to \code{COMMIT\_LINGER\_MS} (default 10\,ms) to batch concurrent transactions into one atomic \code{transactionSync}, while low-traffic writes commit immediately with zero linger.
 Before trimming SQLite rows whose epochs are covered by the published manifest and older than \code{TOKEN\_WINDOW\_MS} (default 5\,min), the partition archives coalesced JSON chunks to R2 (\code{graphs/<g>/log/<p>/<seq>.json}), writing the R2 object \emph{before} advancing the \code{archived} cursor and deleting SQLite rows.
 
-\paragraph{Control Plane (\code{GraphRootDO}).}
+\paragraph{Control Plane (\code{FateGraphControlDO}).}
 One root DO per graph manages layout versions (partition eras and the binary tree of index shard leaves), aggregates shard watermark reports, and publishes \code{manifest.json} to R2 at most once per \code{MANIFEST\_GAP\_MS} (1\,s).
 The graph's published watermark is the minimum watermark across all active leaf shards:
 \[
   W_{\mathrm{graph}} = \min_{\ell \in \mathrm{leaves}(\mathrm{layout})} W_\ell.
 \]
-To prevent monotonic regressions after DO restarts, \code{GraphRootDO} reconciles \code{publish.published} against R2's existing manifest before writing, and \code{create()} uses a conditional \code{onlyIf: \{ etagDoesNotMatch: "*" \}} bootstrap write.
+To prevent monotonic regressions after DO restarts, \code{FateGraphControlDO} reconciles \code{publish.published} against R2's existing manifest before writing, and \code{create()} uses a conditional \code{onlyIf: \{ etagDoesNotMatch: "*" \}} bootstrap write.
 
-\paragraph{Index Plane (\code{IndexShardDO}) and Dual-Order R2 Segments.}
+\paragraph{Index Plane (\code{FateIndexShardDO}) and Dual-Order R2 Segments.}
 Fields hash via FNV-1a into $B = 64$ buckets.
-Each \code{IndexShardDO} owns a binary prefix leaf $(\mathrm{depth}, \mathrm{prefix})$ covering buckets $b \equiv \mathrm{prefix} \pmod{2^{\mathrm{depth}}}$.
-On each flush, a shard pulls closed-epoch transactions from all partitions via \code{handoff()}, groups facts by bucket, writes immutable Format-3 segment objects to R2, persists updated bucket metadata in SQLite, and reports to \code{GraphRootDO}.
+Each \code{FateIndexShardDO} owns a binary prefix leaf $(\mathrm{depth}, \mathrm{prefix})$ covering buckets $b \equiv \mathrm{prefix} \pmod{2^{\mathrm{depth}}}$.
+On each flush, a shard pulls closed-epoch transactions from all partitions via \code{handoff()}, groups facts by bucket, writes immutable Format-3 segment objects to R2, persists updated bucket metadata in SQLite, and reports to \code{FateGraphControlDO}.
 Every segment stores two sorted sections cut into 256-entry JSON blocks:
 \begin{itemize}[leftmargin=1.6em,itemsep=1pt]
   \item \textbf{EAV} sorted by \code{(field, entity, canonicalValue, source, key)} for entity lookups and whole-field scans;
@@ -251,14 +250,14 @@ Similarly, while background tiered L0$\to$L1 LWW compaction follows LSM-tree fun
 Compaction keeps tombstones on partial merges and strips them only on full-bucket merges at or below $W_{\mathrm{graph}}$; retired segments are deleted from R2 only after a manifest grace period.
 
 \paragraph{Elastic Growth and Splitting.}
-When write calls per partition exceed \code{GROW\_ABOVE\_CALLS}, \code{GraphRootDO} installs a new partition era through Partition~0, which selects the era's starting epoch $\mathrm{since} = \mathrm{closedEpoch} + 1$.
+When write calls per partition exceed \code{GROW\_ABOVE\_CALLS}, \code{FateGraphControlDO} installs a new partition era through Partition~0, which selects the era's starting epoch $\mathrm{since} = \mathrm{closedEpoch} + 1$.
 Any shard still reading an older layout version has its Partition~0 handoff capped at $\mathrm{since} - 1$ until it discovers and polls the new partitions.
 Tokens map to home partitions via Jump Consistent Hashing~\cite{lamping2014jump}; during the token window after growth, a new home partition fences and claims tokens from \code{earlierHomes()} before committing.
 When a shard grows hot, it splits into two child leaves $(\mathrm{depth}+1, \mathrm{prefix})$ and $(\mathrm{depth}+1, \mathrm{prefix}+2^{\mathrm{depth}})$, isolating packed L0 segments before handing the moved half to the child via idempotent \code{adopt()}.
 
 \paragraph{Projections, Telemetry, Console, and MCP.}
-\code{ProjectionDO} streams committed changes per configured projection into Worker RPC or R2 entity-document sinks, with bounded retries, dead-letter queues, point-in-time backfills, and monotonic R2 watermark/tombstone checks.
-Both \code{ProjectionDO} and \code{TelemetryDO} delegate alarm scheduling and SQLite schema migrations to \code{durability} (\code{DurabilityScheduler} + \code{DurabilityAlarms}), eliminating manual single-alarm multiplexing races.
+\code{FateProjectionDO} streams committed changes per configured projection into Worker RPC or R2 entity-document sinks, with bounded retries, dead-letter queues, point-in-time backfills, and monotonic R2 watermark/tombstone checks.
+Both \code{FateProjectionDO} and \code{FateTelemetryDO} delegate alarm scheduling and SQLite schema migrations to \code{durability} (\code{DurabilityScheduler} + \code{DurabilityAlarms}), eliminating manual single-alarm multiplexing races.
 An optional Cloudflare Access-protected hostname serves the built-in Console SPA (enforcing same-origin CSRF checks on state-changing routes) and a stateless code-first MCP endpoint (\code{/mcp}) executing agent-supplied JavaScript inside a network-isolated Dynamic Worker against a read-only \code{fatedb} API scoped by per-client \code{GRAPH\_GRANTS}.
 
 \section{Consistency and Causal Semantics}
@@ -332,7 +331,7 @@ A \semguard{} rule (\code{spock-has-bug-model.dl}) and repository invariant test
 (a) at least one \code{model fixed*} proved inductively across all reachable states by Z3 (\code{bun run specs:prove}), and
 (b) at least one buggy variant annotated with \code{expect = invariant(...)} or \code{expect = property(...)} that \spock{} confirms fails on a concrete counterexample trace.
 Closed-loop \code{vitest-spock} tests assert \code{toConformTo(...)} against all 73 specifications in both Node and Cloudflare Workers (\code{@cloudflare/vitest-pool-workers}) runtimes.
-We note an important engineering distinction: while all 73 tests execute real production code and verify every fixed invariant, today's tests mostly run deterministic regression scenarios (with mechanical live \code{session.lines()} projection and FoundationDB-style~\cite{zhou2021fdb} randomized fault-injecting simulation across all 73 specs as active next work).
+In addition to deterministic regression scenarios, a seeded randomized fuzz battery (\code{tests/spock/fuzz-live-traces.test.ts}) drives live Durable Objects across interleaved multi-partition writes, token replays/conflicts, partition growth, shard splits, partial/full compactions, projection stops/replays/same-ms backfills, and \code{evictDurableObject} crashes, verifying both ground-truth LWW/R2 oracles and mechanical live-trace projections (\code{tests/spock/projectors.ts}) of raw \code{session.lines()} directly against the \spock{} models (in the spirit of FoundationDB's simulation testing~\cite{zhou2021fdb}).
 
 \subsection{Layer 3: Five Machine-Checked Lean 4 Algorithmic Proofs}
 
@@ -414,9 +413,9 @@ Read latencies reflect warm steady-state traffic hitting isolate LRUs and the da
 We highlight four intentional current boundaries of \fdb{}:
 \begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
   \item \textbf{Datalog Subset:} \fdb{} currently executes conjunctive binary queries with comparisons and string predicates; recursive rules, negation, disjunction (\code{OR}), aggregates, \code{ORDER BY}, worst-case-optimal cyclic joins~\cite{feng2023kuzu,datafox}, and prepared \code{\$params} are deferred to a forthcoming query-language RFD.
-  \item \textbf{Single-Graph Control Plane:} One \code{GraphRootDO} coordinates each graph's layout and manifest publication (bounded at $\le 512$ partitions and $\le 64$ index shards per graph), keeping per-graph metadata strongly serialized without cross-region consensus overhead.
+  \item \textbf{Single-Graph Control Plane:} One \code{FateGraphControlDO} coordinates each graph's layout and manifest publication (bounded at $\le 512$ partitions and $\le 64$ index shards per graph), keeping per-graph metadata strongly serialized without cross-region consensus overhead.
   \item \textbf{Projection Delivery Semantics:} Projections guarantee \emph{at-least-once} delivery (requiring idempotent sinks keyed by \code{deliveryId} or monotonic watermark comparison, as implemented in the built-in R2 sink).
-  \item \textbf{Specification-to-Code Gap and Live Trace Simulation:} Unlike fully extracted verified systems~\cite{hawblitzel2015ironfleet,wilcox2015verdi,chen2015fscq}, TypeScript execution is not extracted from Lean or \spock{}. Expanding live \code{traceSpock} instrumentation so every spec checks mechanically projected traces from randomized fault-injecting DO schedules~\cite{zhou2021fdb} is our immediate next verification milestone.
+  \item \textbf{Specification-to-Code Gap:} Unlike fully extracted verified systems~\cite{hawblitzel2015ironfleet,wilcox2015verdi,chen2015fscq}, TypeScript execution is not mechanically extracted from Lean or \spock{}. Continuous \code{vitest-spock} trace conformance, mechanical \code{session.lines()} live-trace projection under randomized DO eviction schedules~\cite{zhou2021fdb}, and property-based testing bridge the two, with broader live projector coverage across all 73 specs ongoing.
 \end{enumerate}
 
 \section{Related Work}

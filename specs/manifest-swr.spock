@@ -48,7 +48,7 @@ impl State {
         }
     }
 
-    // GraphRootDO publishes watermark 2 to R2.
+    // FateGraphControlDO publishes watermark 2 to R2.
     action publish_v2(self) -> State {
         require self.r2_wm == 1;
         Self { ..self, r2_wm: 2 }

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { compareKeys, epochOf } from "../../src/storage/keys.js";
 import { logPrefix, readLog } from "../../src/storage/log.js";
 import { status, transact, type TransactReceipt } from "../../src/storage/operations.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
 import { freshGraph as makeGraph, getTestEnv } from "./support/graphs.js";
 
 const testEnv = getTestEnv();
@@ -37,7 +37,7 @@ async function archive(graph: string, p: number, epoch: number): Promise<void> {
   // One trim runs at a time: one the root's watermark started may be running, with the real clock.
   for (let attempt = 0; (await stub.stats()).rows > 0; attempt++) {
     if (attempt === 10) throw new Error(`partition ${p} kept its rows`);
-    await runInDurableObject(stub, (partition: PartitionDO) =>
+    await runInDurableObject(stub, (partition: FatePartitionDO) =>
       Reflect.apply(Reflect.get(partition, "trim"), partition, [Date.now() + 10 * 60_000]));
   }
 }

@@ -1,4 +1,4 @@
-// GraphRootDO layout evolution: mutual exclusion between partition growth and shard splits,
+// FateGraphControlDO layout evolution: mutual exclusion between partition growth and shard splits,
 // root restart recovery with `pending !== null`, and idempotent partition-0 installation
 // (packages/fatedb/src/storage/root.ts and partition.ts).
 

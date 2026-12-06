@@ -18,7 +18,7 @@ import type { Key } from "./keys.js";
 import type { Layout, Leaf, PartitionLayout } from "./layout.js";
 import type { SegmentRef, SegmentStore } from "./segment.js";
 
-// PartitionDO RPC contract
+// FatePartitionDO RPC contract
 
 export type LogRow = Readonly<{ seq: number; txs: readonly StoredTx[] }>;
 /** `archived`: the last row the partition has written to a chunk; rows above it are only in the partition. */
@@ -120,7 +120,7 @@ export interface PartitionRpc extends Rpc.DurableObjectBranded {
   alarm(): Promise<void>;
 }
 
-// IndexShardDO RPC contract
+// FateIndexShardDO RPC contract
 
 /** The calls the partitions took over their last few seconds, summed by the shard that owns bucket 0. */
 export type Load = Readonly<{ calls: number; windowMs: number; pending: number; partitions: number }>;
@@ -180,7 +180,7 @@ export interface ShardRpc extends Rpc.DurableObjectBranded {
   alarm(): Promise<void>;
 }
 
-// GraphRootDO RPC contract
+// FateGraphControlDO RPC contract
 
 export type ShardReport = Readonly<{
   graph: string;
@@ -229,7 +229,7 @@ export interface RootRpc extends Rpc.DurableObjectBranded {
   alarm(): Promise<void>;
 }
 
-// ProjectionDO RPC contract
+// FateProjectionDO RPC contract
 
 export type WakeInput = Readonly<{ graph: string; projection: string; watermark: number; partitions: number }>;
 export type IdentityInput = Readonly<{ graph: string; projection: string }>;
@@ -250,7 +250,7 @@ export interface ProjectionRpc extends Rpc.DurableObjectBranded {
   alarm(): Promise<void>;
 }
 
-// TelemetryDO RPC contract
+// FateTelemetryDO RPC contract
 
 export interface TelemetryRpc extends Rpc.DurableObjectBranded {
   ingest(batch: TelemetryBatch): Promise<void>;
@@ -289,7 +289,7 @@ export interface StorageEnv {
   TELEMETRY?: DurableObjectNamespace<TelemetryRpc>;
   /** Optional Workers Analytics Engine dataset for zero-DO-cost raw event telemetry. */
   ANALYTICS?: AnalyticsEngineDataset;
-  /** Telemetry routing mode: "analytics" skips TelemetryDO writes when ANALYTICS is bound. */
+  /** Telemetry routing mode: "analytics" skips FateTelemetryDO writes when ANALYTICS is bound. */
   TELEMETRY_MODE?: string;
   /** Segments, manifests and the archived log. */
   INDEX: R2Bucket;

@@ -5,7 +5,7 @@
 // for both `"public"` and `"secret"`:
 //   - `ENFORCE_DENIED_GRAPHS = false`: `readableGraphsFor` returns `"*"`, leaking `"secret"`'s
 //     traffic metrics and raw Datalog query examples!
-//   - `ENFORCE_DENIED_GRAPHS = true`: `deniedGraphs: ["secret"]` is passed to `TelemetryDO` and
+//   - `ENFORCE_DENIED_GRAPHS = true`: `deniedGraphs: ["secret"]` is passed to `FateTelemetryDO` and
 //     `allowGraph` filters out `"secret"` from both persisted SQL and staged in-memory cells.
 
 const ENFORCE_DENIED_GRAPHS: Bool;

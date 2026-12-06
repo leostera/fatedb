@@ -1,5 +1,5 @@
 // An index shard's flush, and a transaction storage refuses (RFD0008, "Index shards and R2";
-// packages/fatedb/src/storage/shard.ts, IndexShardDO.flush). A flush hands off the facts above
+// packages/fatedb/src/storage/shard.ts, FateIndexShardDO.flush). A flush hands off the facts above
 // the shard's watermark from the partitions, writes them to R2 as segments, and commits the
 // segments and the new watermark in one SQLite transaction. Storage may refuse the transaction,
 // which rolls back, and the object stays up and flushes again. The shard reports its watermark and
@@ -9,7 +9,7 @@
 //
 // The partitions hold one fact per epoch, 1 to E, all closed, and a flush hands off the next one.
 // A restart reloads the shard from storage. The root ignores a report older than the last
-// (GraphRootDO.report), so what it publishes never goes back.
+// (FateGraphControlDO.report), so what it publishes never goes back.
 
 // The epochs holding facts.
 const E: Int;

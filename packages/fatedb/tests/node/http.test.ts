@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import { build, type Plugin } from "esbuild";
 import { Log, LogLevel, Miniflare } from "miniflare";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { VERSION } from "../../src/version.js";
 import { accessKeys, personClaims, type AccessKeys } from "./support/access-keys.js";
 
 const HOSTNAME = "db.example.com";
@@ -63,13 +64,13 @@ beforeAll(async () => {
   runtime = new Miniflare({ host: "127.0.0.1", port: 0, resourcePersistencePath: resolve(directory, "state"), telemetry: { enabled: false }, log: new Log(LogLevel.WARN), workers: [
     {
       config: { name: "service", manifest: module(await readFile(resolve(directory, "service.mjs"), "utf8")), compatibilityDate: "2026-10-13", compatibilityFlags: ["nodejs_compat"], env: {
-        PARTITIONS: durable("PartitionDO"), SHARDS: durable("IndexShardDO"), ROOTS: durable("GraphRootDO"), TELEMETRY: durable("TelemetryDO"), INDEX: { type: "r2" },
+        PARTITIONS: durable("FatePartitionDO"), SHARDS: durable("FateIndexShardDO"), ROOTS: durable("FateGraphControlDO"), TELEMETRY: durable("FateTelemetryDO"), INDEX: { type: "r2" },
         INITIAL_PARTITIONS: { type: "text", value: "2" }, INDEX_CHECK_MS: { type: "text", value: "600000" },
         GRAPH_GRANTS: { type: "json", value: { agent: { tasks: ["read", "write"] }, writer: { "*": ["read", "write"] }, console: { "*": ["read"] } } },
         LOADER: { type: "worker-loader" },
         CONSOLE: { type: "json", value: { hostname: HOSTNAME, teamDomain: TEAM, aud: AUD, clientId: "console", name: "my-db", bucket: "my-db-index" } },
       }, exports: {
-        PartitionDO: { type: "durable-object", storage: "sqlite" }, IndexShardDO: { type: "durable-object", storage: "sqlite" }, GraphRootDO: { type: "durable-object", storage: "sqlite" }, TelemetryDO: { type: "durable-object", storage: "sqlite" },
+        FatePartitionDO: { type: "durable-object", storage: "sqlite" }, FateIndexShardDO: { type: "durable-object", storage: "sqlite" }, FateGraphControlDO: { type: "durable-object", storage: "sqlite" }, FateTelemetryDO: { type: "durable-object", storage: "sqlite" },
       } },
       dev: { outboundService: { type: "fetcher", handler: (request) => {
         if (request.url === `https://${TEAM}/cdn-cgi/access/certs`) {
@@ -161,7 +162,7 @@ async function jsonBody<T>(response: Response): Promise<T> {
 describe("/mcp through a binding", () => {
   test("initializes, and lists one tool: execute, read-only, with the API's types", async () => {
     const init = await rpc("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
-    expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "fatedb", version: "0.10.0" }, capabilities: { tools: {} } });
+    expect(init.result).toMatchObject({ protocolVersion: "2025-06-18", serverInfo: { name: "fatedb", version: VERSION }, capabilities: { tools: {} } });
     const listed = (await rpc<{ tools: { name: string; description: string; annotations: { readOnlyHint: boolean } }[] }>("tools/list")).result;
     if (listed === undefined) throw new Error("expected tools/list result");
     expect(listed.tools.map((t) => t.name)).toEqual(["execute"]);
@@ -236,7 +237,7 @@ describe("the console's hostname, behind Access", () => {
 
   test("the API answers as the console's client id", async () => {
     const instance = await jsonBody<Record<string, unknown>>(await onConsole("/api/instance"));
-    expect(instance).toMatchObject({ name: "my-db", version: "0.10.0", clientId: "console", viewer: { kind: "person", email: "ada@example.com" } });
+    expect(instance).toMatchObject({ name: "my-db", version: VERSION, clientId: "console", viewer: { kind: "person", email: "ada@example.com" } });
     const graphs = await jsonBody<{ id: string; permissions: string[] }[]>(await onConsole("/api/graphs"));
     expect(graphs.map((g) => g.id)).toEqual(["secret", "tasks"]);
     expect(graphs[0]?.permissions).toEqual(["read"]);

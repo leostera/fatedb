@@ -13,7 +13,7 @@ import { parseProjectionsConfig } from "../../src/projection-config.js";
 import { SCHEMA } from "../../src/domain/vocabulary.js";
 
 describe("fatedb({ projections }) config validation & bindings", () => {
-  test("wires ProjectionDO, PROJECTIONS_CONFIG, and deduplicated worker/R2 sink bindings", () => {
+  test("wires FateProjectionDO, PROJECTIONS_CONFIG, and deduplicated worker/R2 sink bindings", () => {
     const worker = fatedb({
       name: "my-db",
       entrypoint: "./index.ts",
@@ -40,8 +40,8 @@ describe("fatedb({ projections }) config validation & bindings", () => {
       },
     });
 
-    expect(worker.exports.ProjectionDO).toEqual({ type: "durable-object", storage: "sqlite" });
-    expect(worker.env.PROJECTIONS).toEqual({ type: "durable-object", worker: "my-db", exportName: "ProjectionDO" });
+    expect(worker.exports.FateProjectionDO).toEqual({ type: "durable-object", storage: "sqlite" });
+    expect(worker.env.PROJECTIONS).toEqual({ type: "durable-object", worker: "my-db", exportName: "FateProjectionDO" });
     expect(worker.env["PROJECTION_WORKER_0"]).toEqual({ type: "worker", worker: "crew-projector", exportName: "CrewProjector" });
     // Shared worker + entrypoint is deduplicated onto the same binding.
     expect(worker.env["PROJECTION_WORKER_1"]).toBeUndefined();
@@ -118,7 +118,7 @@ test("cross-Worker RPC projection sink delivers batches, retries failures, dead-
       },
     });
 
-    // Build a tiny driver Worker that talks to service RPC + ProjectionDO admin directly.
+    // Build a tiny driver Worker that talks to service RPC + FateProjectionDO admin directly.
     const driverCode = `
       export default {
         async fetch(request, env) {
@@ -168,7 +168,7 @@ test("cross-Worker RPC projection sink delivers batches, retries failures, dead-
             env: {
               SERVICE: { type: "worker", worker: "service", props: { clientId: "writer" } },
               SINK: { type: "worker", worker: "sink" },
-              PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+              PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
             },
           },
         },
@@ -179,10 +179,10 @@ test("cross-Worker RPC projection sink delivers batches, retries failures, dead-
             compatibilityDate: "2026-10-13",
             compatibilityFlags: ["nodejs_compat"],
             env: {
-              PARTITIONS: { type: "durable-object", worker: "service", exportName: "PartitionDO" },
-              SHARDS: { type: "durable-object", worker: "service", exportName: "IndexShardDO" },
-              ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
-              PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+              PARTITIONS: { type: "durable-object", worker: "service", exportName: "FatePartitionDO" },
+              SHARDS: { type: "durable-object", worker: "service", exportName: "FateIndexShardDO" },
+              ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
+              PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
               INDEX: { type: "r2" },
               GRAPH_GRANTS: { type: "json", value: { writer: { "*": ["read", "write"] } } },
               PROJECTIONS_CONFIG: { type: "json", value: toJsonValue(parsed.configs) },
@@ -192,10 +192,10 @@ test("cross-Worker RPC projection sink delivers batches, retries failures, dead-
               INDEX_CHECK_MS: { type: "text", value: "600000" },
             },
             exports: {
-              PartitionDO: { type: "durable-object", storage: "sqlite" },
-              IndexShardDO: { type: "durable-object", storage: "sqlite" },
-              GraphRootDO: { type: "durable-object", storage: "sqlite" },
-              ProjectionDO: { type: "durable-object", storage: "sqlite" },
+              FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+              FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+              FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+              FateProjectionDO: { type: "durable-object", storage: "sqlite" },
             },
           },
         },

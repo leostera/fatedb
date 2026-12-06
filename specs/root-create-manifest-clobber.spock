@@ -1,4 +1,4 @@
-// GraphRootDO.create() racing an alarm() manifest publish
+// FateGraphControlDO.create() racing an alarm() manifest publish
 // (packages/fatedb/src/storage/root.ts).
 //
 // `create()` checks `INDEX.head(manifestKey)` and if null calls `putManifest(layout, 0)`.

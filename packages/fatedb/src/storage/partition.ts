@@ -96,7 +96,7 @@ function parseStoredTxs(raw: string): StoredTx[] {
   return parsed;
 }
 
-export class PartitionDO extends DurableObject<StorageEnv> implements PartitionRpc {
+export class FatePartitionDO extends DurableObject<StorageEnv> implements PartitionRpc {
   private readonly sql = this.ctx.storage.sql;
   private rows: RowMeta[] = [];
   private known: PartitionLayout | null = null;

@@ -1,5 +1,5 @@
-// PartitionDO log archive coalescing (packages/fatedb/src/storage/partition.ts,
-// PartitionDO.archiveAndTrim).
+// FatePartitionDO log archive coalescing (packages/fatedb/src/storage/partition.ts,
+// FatePartitionDO.archiveAndTrim).
 //
 // Under production `tokenWindowMs` (>= 60 s), `archiveAndTrim()` holds small indexed log chunks
 // past `tokenWindowMs` until `MIN_ARCHIVE_BYTES` (1 MiB), `MIN_ARCHIVE_ROWS` (128), or an extra
@@ -47,7 +47,7 @@ impl State {
         Self { ..self, committed: self.committed + 1 }
     }
 
-    // IndexShardDO indexes committed rows and notifies PartitionDO.
+    // FateIndexShardDO indexes committed rows and notifies FatePartitionDO.
     action mark_indexed(self) -> State {
         require self.indexed < self.committed;
         Self { ..self, indexed: self.indexed + 1 }
@@ -65,7 +65,7 @@ impl State {
         Self { ..self, threshold_met: true }
     }
 
-    // PartitionDO.archiveAndTrim() runs:
+    // FatePartitionDO.archiveAndTrim() runs:
     //   - rows eligible to archive are those <= indexed (when REQUIRE_INDEXED) and past tokenWindowMs.
     //   - if small (not threshold_met) and age_stage < 2, defer the R2 PUT (keep SQLite rows intact!).
     //   - otherwise, PUT the coalesced chunk to R2 first, then delete the archived SQLite rows.

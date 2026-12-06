@@ -68,9 +68,9 @@ export type FateDBOptions<E extends Entrypoint = Entrypoint> = Readonly<{
   analytics?: string;
   /**
    * Telemetry routing mode:
-   * - `"analytics"`: write only to Workers Analytics Engine (skips global TelemetryDO writes; requires `analytics`).
-   * - `"both"`: write to both Analytics Engine (when configured) and TelemetryDO (powers Console live charts).
-   * - `"do"`: write to TelemetryDO (default when `analytics` is not set, or when `console` is configured).
+   * - `"analytics"`: write only to Workers Analytics Engine (skips global FateTelemetryDO writes; requires `analytics`).
+   * - `"both"`: write to both Analytics Engine (when configured) and FateTelemetryDO (powers Console live charts).
+   * - `"do"`: write to FateTelemetryDO (default when `analytics` is not set, or when `console` is configured).
    * Defaults to `"analytics"` when `analytics` is set without `console`, otherwise `"both"`/`"do"`.
    */
   telemetry?: "do" | "analytics" | "both";
@@ -148,7 +148,7 @@ export type InstanceWorker<E extends Entrypoint = Entrypoint> = {
     CONSOLE?: { type: "json"; value: { hostname: string; teamDomain: string; aud: string; clientId: string; name: string; bucket: string } };
     PROJECTIONS_CONFIG?: { type: "json"; value: JsonValue };
   } & Record<string, InstanceBinding>;
-  exports: { PartitionDO: SqliteClass; IndexShardDO: SqliteClass; GraphRootDO: SqliteClass; ProjectionDO: SqliteClass; TelemetryDO: SqliteClass };
+  exports: { FatePartitionDO: SqliteClass; FateIndexShardDO: SqliteClass; FateGraphControlDO: SqliteClass; FateProjectionDO: SqliteClass; FateTelemetryDO: SqliteClass };
 };
 
 const WORKER_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
@@ -210,11 +210,11 @@ export function fatedb<E extends Entrypoint>(options: FateDBOptions<E>): Instanc
       projections,
     }),
     exports: {
-      PartitionDO: { type: "durable-object", storage: "sqlite" },
-      IndexShardDO: { type: "durable-object", storage: "sqlite" },
-      GraphRootDO: { type: "durable-object", storage: "sqlite" },
-      ProjectionDO: { type: "durable-object", storage: "sqlite" },
-      TelemetryDO: { type: "durable-object", storage: "sqlite" },
+      FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+      FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+      FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+      FateProjectionDO: { type: "durable-object", storage: "sqlite" },
+      FateTelemetryDO: { type: "durable-object", storage: "sqlite" },
     },
   };
 }
@@ -247,11 +247,11 @@ function buildInstanceEnv(input: Readonly<{
   projections: ReturnType<typeof parseProjectionsConfig>;
 }>): InstanceWorker["env"] {
   const env: InstanceWorker["env"] = {
-    PARTITIONS: { type: "durable-object", worker: input.name, exportName: "PartitionDO" },
-    SHARDS: { type: "durable-object", worker: input.name, exportName: "IndexShardDO" },
-    ROOTS: { type: "durable-object", worker: input.name, exportName: "GraphRootDO" },
-    PROJECTIONS: { type: "durable-object", worker: input.name, exportName: "ProjectionDO" },
-    TELEMETRY: { type: "durable-object", worker: input.name, exportName: "TelemetryDO" },
+    PARTITIONS: { type: "durable-object", worker: input.name, exportName: "FatePartitionDO" },
+    SHARDS: { type: "durable-object", worker: input.name, exportName: "FateIndexShardDO" },
+    ROOTS: { type: "durable-object", worker: input.name, exportName: "FateGraphControlDO" },
+    PROJECTIONS: { type: "durable-object", worker: input.name, exportName: "FateProjectionDO" },
+    TELEMETRY: { type: "durable-object", worker: input.name, exportName: "FateTelemetryDO" },
     INDEX: { type: "r2", name: input.bucket },
     GRAPH_GRANTS: { type: "json", value: plainGrants(input.grants) },
     // Runs the code agents send to /mcp, each in a sandbox of its own (Dynamic Workers).

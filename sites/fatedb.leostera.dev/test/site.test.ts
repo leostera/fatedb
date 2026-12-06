@@ -75,8 +75,8 @@ describe("fatedb.leostera.dev", () => {
     // Keep storage implementation details off the public product landing page
     expect(html.toLowerCase()).not.toContain("watermark");
     expect(html.toLowerCase()).not.toContain("sealed r2");
-    expect(html).not.toContain("PartitionDO");
-    expect(html).not.toContain("ProjectionDO");
+    expect(html).not.toContain("FatePartitionDO");
+    expect(html).not.toContain("FateProjectionDO");
     expect(html).not.toContain("DO + R2");
     expect(html).toContain("onepiece.leostera.dev");
     expect(html).toContain("Replay");

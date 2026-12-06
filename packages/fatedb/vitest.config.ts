@@ -79,6 +79,13 @@ const testProjections = parseProjectionsConfig({
     graph: "spock-proj-time",
     sink: { kind: "r2", bucket: "proj-export", prefix: "spock-time/" },
   },
+  "spock-fuzz-proj": {
+    graph: "spock-fuzz-proj",
+    sink: { kind: "r2", bucket: "proj-export", prefix: "spock-fuzz/" },
+    batch: { maxEntities: 2 },
+    retry: { maxAttempts: 2, initialBackoffMs: 100, maxBackoffMs: 200 },
+    deadLetter: true,
+  },
 }).configs;
 
 // The storage Worker in workerd, with real Durable Objects, alarms and an R2 bucket (miniflare).
@@ -99,11 +106,11 @@ export default defineConfig({
           PROJECTIONS_CONFIG: toJsonValue(testProjections),
         },
         durableObjects: {
-          PARTITIONS: { className: "PartitionDO", useSQLite: true },
-          SHARDS: { className: "IndexShardDO", useSQLite: true },
-          ROOTS: { className: "GraphRootDO", useSQLite: true },
-          PROJECTIONS: { className: "ProjectionDO", useSQLite: true },
-          TELEMETRY: { className: "TelemetryDO", useSQLite: true },
+          PARTITIONS: { className: "FatePartitionDO", useSQLite: true },
+          SHARDS: { className: "FateIndexShardDO", useSQLite: true },
+          ROOTS: { className: "FateGraphControlDO", useSQLite: true },
+          PROJECTIONS: { className: "FateProjectionDO", useSQLite: true },
+          TELEMETRY: { className: "FateTelemetryDO", useSQLite: true },
         },
         r2Buckets: ["INDEX", "PROJECTION_R2_0"],
         serviceBindings: {

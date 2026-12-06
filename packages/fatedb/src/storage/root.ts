@@ -66,7 +66,7 @@ export function growthTarget(input: Readonly<{ partitions: number; callsPerSecon
   return Math.min(MAX_PARTITIONS, Math.max(2 * n, rate === null ? 0 : Math.ceil(rate / (above / 2))));
 }
 
-export class GraphRootDO extends DurableObject<StorageEnv> implements RootRpc {
+export class FateGraphControlDO extends DurableObject<StorageEnv> implements RootRpc {
   private readonly sql = this.ctx.storage.sql;
   private graph: string | null = null;
   private current: Layout | null = null;

@@ -1,4 +1,4 @@
-// Property-based tests (Round 5B): stateful randomized ProjectionDO + built-in R2 exporter
+// Property-based tests (Round 5B): stateful randomized FateProjectionDO + built-in R2 exporter
 // histories on real Miniflare Workers & Durable Objects, verified against an independent LWW model.
 // Exercises interleaved assertions, retractions (active & inactive), stop/start, current-state
 // backfill, and full log replay — verifying every exported entity document and tombstone matches.
@@ -50,7 +50,7 @@ function factKey(entity: string, field: string, value: FactInput["value"]): stri
   return JSON.stringify([entity, field, value]);
 }
 
-describe("PBT Round 5B: stateful ProjectionDO R2 export convergence", () => {
+describe("PBT Round 5B: stateful FateProjectionDO R2 export convergence", () => {
   test("random sequences of writes, retractions, stop/start, backfill & full replay converge to exact R2 docs and tombstones", async () => {
     const directory = await mkdtemp(resolve(tmpdir(), "fatedb-pbt-proj-"));
     let runtime: Miniflare | undefined;
@@ -113,8 +113,8 @@ describe("PBT Round 5B: stateful ProjectionDO R2 export convergence", () => {
               compatibilityFlags: ["nodejs_compat"],
               env: {
                 SERVICE: { type: "worker", worker: "service", props: { clientId: "writer" } },
-                ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
-                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+                ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
+                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
               },
             },
           },
@@ -125,10 +125,10 @@ describe("PBT Round 5B: stateful ProjectionDO R2 export convergence", () => {
               compatibilityDate: "2026-10-13",
               compatibilityFlags: ["nodejs_compat"],
               env: {
-                PARTITIONS: { type: "durable-object", worker: "service", exportName: "PartitionDO" },
-                SHARDS: { type: "durable-object", worker: "service", exportName: "IndexShardDO" },
-                ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
-                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+                PARTITIONS: { type: "durable-object", worker: "service", exportName: "FatePartitionDO" },
+                SHARDS: { type: "durable-object", worker: "service", exportName: "FateIndexShardDO" },
+                ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
+                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
                 INDEX: { type: "r2" },
                 PROJECTION_R2_0: { type: "r2" },
                 GRAPH_GRANTS: { type: "json", value: { writer: { "*": ["read", "write"] } } },
@@ -138,10 +138,10 @@ describe("PBT Round 5B: stateful ProjectionDO R2 export convergence", () => {
                 INDEX_CHECK_MS: { type: "text", value: "600000" },
               },
               exports: {
-                PartitionDO: { type: "durable-object", storage: "sqlite" },
-                IndexShardDO: { type: "durable-object", storage: "sqlite" },
-                GraphRootDO: { type: "durable-object", storage: "sqlite" },
-                ProjectionDO: { type: "durable-object", storage: "sqlite" },
+                FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+                FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+                FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+                FateProjectionDO: { type: "durable-object", storage: "sqlite" },
               },
             },
           },

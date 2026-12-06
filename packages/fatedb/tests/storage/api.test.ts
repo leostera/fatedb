@@ -4,11 +4,11 @@ import { textOf } from "../support/values.js";
 import { describe, expect, it } from "vitest";
 import { GraphError, query, status, transact, type TransactReceipt } from "../../src/storage/operations.js";
 import { decodeToken, epochOf } from "../../src/storage/keys.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
-import type { GraphRootDO, ShardReport } from "../../src/storage/root.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
+import type { FateGraphControlDO, ShardReport } from "../../src/storage/root.js";
 import { primeManifest } from "../../src/storage/manifest.js";
 import { rootStub, settings, shardStub } from "../../src/storage/environment.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { refuseOnce, waitUntil, type Refusal } from "./support/refuse.js";
 import { partitionLayout } from "../../src/storage/layout.js";
 import { callInternal, freshGraph as makeGraph, getTestEnv, readInternal, sqlOf, writeInternal } from "./support/graphs.js";
@@ -98,7 +98,7 @@ describe("a read racing a trim", () => {
     const receipt = await write(graph, [fact("app:task:1", "open")]);
     const s = await waitForWatermark(graph, epochOf(receipt.key.ts));
     const stub = testEnv.PARTITIONS.get(testEnv.PARTITIONS.idFromName(`${graph}/partition/0`));
-    await runInDurableObject(stub, async (partition: PartitionDO) => {
+    await runInDurableObject(stub, async (partition: FatePartitionDO) => {
       await partition.watermark({ watermark: s.root.watermark });
       await callInternal(partition, "trim", Date.now() + 3_600_000);
     });
@@ -117,14 +117,14 @@ describe("a read racing a trim", () => {
     const s = await waitForWatermark(graph, epochOf(receipt.key.ts));
     const stub = testEnv.PARTITIONS.get(testEnv.PARTITIONS.idFromName(`${graph}/partition/0`));
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(stub, async (partition: PartitionDO) => {
+    await runInDurableObject(stub, async (partition: FatePartitionDO) => {
       refusal = refuseOnce(partition, (query, bindings) => query.startsWith("INSERT INTO state") && bindings[0] === "floor");
       await partition.watermark({ watermark: s.root.watermark });
       await callInternal<Promise<void>>(partition, "trim", Date.now() + 3_600_000).catch(() => undefined);
     });
     expect(refusal.refused).toBe(1);
     await evictDurableObject(stub);
-    const stored = await runInDurableObject(stub, (partition: PartitionDO) => {
+    const stored = await runInDurableObject(stub, (partition: FatePartitionDO) => {
       const sql = sqlOf(partition);
       const floor = sql.exec<{ value: number }>("SELECT value FROM state WHERE name = 'floor'").toArray()[0]?.value ?? 0;
       const rows = sql.exec<{ n: number }>("SELECT count(*) AS n FROM log").toArray()[0]?.n ?? 0;
@@ -228,7 +228,7 @@ describe("the index", () => {
     // A refused setAlarm left the root sure an alarm was coming: it never set one again, so no
     // manifest followed, while the shards' reports kept it in memory.
     const graph = await freshGraph(1);
-    await runInDurableObject(rootStub(testEnv, graph), (_r: GraphRootDO, state) => {
+    await runInDurableObject(rootStub(testEnv, graph), (_r: FateGraphControlDO, state) => {
       const setAlarm = state.storage.setAlarm.bind(state.storage);
       let refused = false;
       writeInternal(state.storage, "setAlarm", (...args: Parameters<DurableObjectStorage["setAlarm"]>) => {
@@ -252,7 +252,7 @@ describe("the index", () => {
     const setDuring: number[] = [];
     const setByTheAlarm: number[] = [];
     let injected = false;
-    await runInDurableObject(rootStub(testEnv, graph), (r: GraphRootDO, state) => {
+    await runInDurableObject(rootStub(testEnv, graph), (r: FateGraphControlDO, state) => {
       const shards = readInternal<Map<number, Omit<ShardReport, "graph" | "leaf"> & { depth: number }>>(r, "shards");
       const setAlarm = state.storage.setAlarm.bind(state.storage);
       let reporting = false;
@@ -305,7 +305,7 @@ describe("the index", () => {
     const first = await write(graph, [fact("app:task:1", "open")]);
     await waitForWatermark(graph, epochOf(first.key.ts));
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(shardStub(testEnv, graph, 0), (shard: IndexShardDO) => {
+    await runInDurableObject(shardStub(testEnv, graph, 0), (shard: FateIndexShardDO) => {
       const stored = readInternal<{ facts: number }>(shard, "meta").facts;
       // The metadata of the first flush with facts, after the rows of its segments.
       refusal = refuseOnce(shard, (query, bindings) => query.startsWith("INSERT INTO shard") && Number(bindings[6]) > stored);
@@ -327,7 +327,7 @@ describe("the index", () => {
     if (rootLayout === null) throw new Error("expected root layout");
     const layout = partitionLayout(rootLayout);
     const stub = testEnv.PARTITIONS.get(testEnv.PARTITIONS.idFromName(`${graph}/partition/0`));
-    await runInDurableObject(stub, async (partition: PartitionDO) => {
+    await runInDurableObject(stub, async (partition: FatePartitionDO) => {
       const refusal = refuseOnce(partition, (query, bindings) => query.startsWith("INSERT INTO state") && bindings[0] === "closed");
       const input = { partition: 0, from: 0, maxFacts: 1_000, maxBytes: 1_000_000, shard: 0, shards: 1, layout };
       await expect(partition.handoff(input)).rejects.toThrow("storage refused");
@@ -366,7 +366,7 @@ describe("a shard that is behind", () => {
       const sizes: number[] = [];
       let from = epochOf(first.key.ts) - 1;
       for (;;) {
-        const h = await runInDurableObject(stub, (p: PartitionDO) => p.handoff({ partition: 0, from, maxFacts, maxBytes, shard: 0, shards: 1, layout }));
+        const h = await runInDurableObject(stub, (p: FatePartitionDO) => p.handoff({ partition: 0, from, maxFacts, maxBytes, shard: 0, shards: 1, layout }));
         sizes.push(h.facts.length);
         for (const [ts, , offset, index] of h.facts) {
           expect(epochOf(ts)).toBeGreaterThan(from);
@@ -402,7 +402,7 @@ describe("the index check", () => {
     // Ensure the shard is started, then drop its alarm to simulate a crashed/stopped shard:
     // the partition's durable check alarm must recover it.
     await rootStub(testEnv, graph).ensureIndexing({ graph, force: true });
-    await runInDurableObject(sStub, async (_s: IndexShardDO, state: DurableObjectState) => {
+    await runInDurableObject(sStub, async (_s: FateIndexShardDO, state: DurableObjectState) => {
       await state.storage.deleteAlarm();
     });
     await new Promise((resolve) => setTimeout(resolve, 1_200));
@@ -410,7 +410,7 @@ describe("the index check", () => {
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     await waitForWatermark(graph, epochOf(receipt.key.ts));
     // Still set: the partition holds the row until the token window is over.
-    expect(await runInDurableObject(stub, (_p: PartitionDO, state) => state.storage.getAlarm())).not.toBeNull();
+    expect(await runInDurableObject(stub, (_p: FatePartitionDO, state) => state.storage.getAlarm())).not.toBeNull();
   });
 
   it("stops the shard after 1 clean confirm tick and wakes it immediately on the next write", async () => {
@@ -422,7 +422,7 @@ describe("the index check", () => {
     // Run at most 3 confirm ticks until the shard confirms graphWatermark === watermark and sleeps immediately.
     let alarmWhileIdle: number | null = null;
     for (let i = 0; i < 4; i++) {
-      alarmWhileIdle = await runInDurableObject(sStub, (_s: IndexShardDO, state: DurableObjectState) => state.storage.getAlarm());
+      alarmWhileIdle = await runInDurableObject(sStub, (_s: FateIndexShardDO, state: DurableObjectState) => state.storage.getAlarm());
       if (alarmWhileIdle === null) break;
       await runDurableObjectAlarm(sStub);
     }
@@ -449,7 +449,7 @@ describe("the index check", () => {
     const sStub = shardStub(testEnv, graph, 0);
     const second = await write(graph, [fact("app:task:snap", "v2")], { readToken: first.readToken });
     // Push the shard alarm 2 minutes into the future to simulate lazy flushMs.
-    await runInDurableObject(sStub, async (_s: IndexShardDO, state: DurableObjectState) => {
+    await runInDurableObject(sStub, async (_s: FateIndexShardDO, state: DurableObjectState) => {
       await state.storage.setAlarm(Date.now() + 120_000);
     });
     const answer = await query(testEnv, graph, {
@@ -472,7 +472,7 @@ describe("the index check", () => {
     const pStub = testEnv.PARTITIONS.get(testEnv.PARTITIONS.idFromName(`${graph}/partition/0`));
 
     // With forceClose: false and no rows above `from`, handoff performs zero SQLite state writes.
-    await runInDurableObject(pStub, async (partition: PartitionDO) => {
+    await runInDurableObject(pStub, async (partition: FatePartitionDO) => {
       const refusal = refuseOnce(partition, (query) => query.startsWith("INSERT INTO state"));
       const sql = sqlOf(partition);
       const before = sql.exec<{ value: number }>("SELECT value FROM state WHERE name = 'closed'").toArray()[0]?.value ?? 0;
@@ -491,9 +491,9 @@ describe("the index check", () => {
       expect(h.closed).toBe(before);
     });
 
-    // Repeating an identical shard report to GraphRootDO must neither write SQLite nor schedule an alarm.
+    // Repeating an identical shard report to FateGraphControlDO must neither write SQLite nor schedule an alarm.
     const rStub = rootStub(testEnv, graph);
-    const alarmAfterNoop = await runInDurableObject(rStub, async (root: GraphRootDO, state: DurableObjectState) => {
+    const alarmAfterNoop = await runInDurableObject(rStub, async (root: FateGraphControlDO, state: DurableObjectState) => {
       await state.storage.deleteAlarm();
       const row = sqlOf(root).exec<{ prefix: number; depth: number; watermark: number; facts: number; seq: number; buckets: string }>(
         "SELECT prefix, depth, watermark, facts, seq, buckets FROM shard_reports WHERE prefix = 0",

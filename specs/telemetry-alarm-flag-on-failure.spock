@@ -1,4 +1,4 @@
-// TelemetryDO alarm-scheduled flag recovery after a transient alarm scheduling failure
+// FateTelemetryDO alarm-scheduled flag recovery after a transient alarm scheduling failure
 // (packages/fatedb/src/server/telemetry-do.ts).
 //
 // On `ingest()`, if `this.alarms.persist(...)` throws a transient storage error:

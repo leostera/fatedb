@@ -1,4 +1,4 @@
-// TelemetryDO.ingest alarm re-arming while alarm() is executing in workerd
+// FateTelemetryDO.ingest alarm re-arming while alarm() is executing in workerd
 // (packages/fatedb/src/server/telemetry-do.ts).
 //
 // In workerd, while `alarm()` is executing at timestamp `T <= now`, `storage.getAlarm()` still
@@ -7,7 +7,7 @@
 //   - `TRACK_RUNNING_ALARM = false`: `ingest()` sees `currentAlarm <= now < target`, skips
 //     `setAlarm`, and `alarm()` exits without arming a 15 s persist alarm — leaving pending
 //     telemetry stranded in volatile memory.
-//   - `TRACK_RUNNING_ALARM = true`: `TelemetryDO` tracks `alarmRunning` and re-checks `hasPending()`
+//   - `TRACK_RUNNING_ALARM = true`: `FateTelemetryDO` tracks `alarmRunning` and re-checks `hasPending()`
 //     before returning from `alarm()`, guaranteeing a 15 s persist alarm whenever pending is non-empty.
 
 const TRACK_RUNNING_ALARM: Bool;

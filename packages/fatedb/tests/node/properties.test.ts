@@ -63,14 +63,14 @@ test("random histories through the binding match the model while the graph grows
     const durable = (exportName: string) => ({ type: "durable-object" as const, worker: "service", exportName });
     runtime = new Miniflare({ host: "127.0.0.1", port: 0, resourcePersistencePath: resolve(directory, "state"), telemetry: { enabled: false }, log: new Log(LogLevel.WARN), workers: [
       { config: { name: "driver", manifest: await manifest("driver"), compatibilityDate: "2026-10-13", compatibilityFlags: ["nodejs_compat"], env: {
-        DB: { type: "worker", worker: "service", props: { clientId: "prop" } }, ROOTS: durable("GraphRootDO"),
+        DB: { type: "worker", worker: "service", props: { clientId: "prop" } }, ROOTS: durable("FateGraphControlDO"),
       } } },
       { config: { name: "service", manifest: await manifest("service"), compatibilityDate: "2026-10-13", compatibilityFlags: ["nodejs_compat"], env: {
-        PARTITIONS: durable("PartitionDO"), SHARDS: durable("IndexShardDO"), ROOTS: durable("GraphRootDO"), INDEX: { type: "r2" },
+        PARTITIONS: durable("FatePartitionDO"), SHARDS: durable("FateIndexShardDO"), ROOTS: durable("FateGraphControlDO"), INDEX: { type: "r2" },
         INITIAL_PARTITIONS: { type: "text", value: "2" }, TOKEN_WINDOW_MS: { type: "text", value: "120000" }, INDEX_CHECK_MS: { type: "text", value: "600000" },
         GRAPH_GRANTS: { type: "json", value: { prop: { "*": ["read", "write"] } } },
       }, exports: {
-        PartitionDO: { type: "durable-object", storage: "sqlite" }, IndexShardDO: { type: "durable-object", storage: "sqlite" }, GraphRootDO: { type: "durable-object", storage: "sqlite" },
+        FatePartitionDO: { type: "durable-object", storage: "sqlite" }, FateIndexShardDO: { type: "durable-object", storage: "sqlite" }, FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
       } } },
     ] });
     await runtime.ready;

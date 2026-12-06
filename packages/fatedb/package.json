@@ -1,6 +1,6 @@
 {
   "name": "fatedb",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "license": "MIT",
   "description": "A semantic graph database you run in your own Cloudflare account: `fatedb create`, then bind it from your Workers.",
   "keywords": [

@@ -1,4 +1,4 @@
-// IndexShardDO.isolateMovedBuckets crash-safe sequence allocation during shard splits
+// FateIndexShardDO.isolateMovedBuckets crash-safe sequence allocation during shard splits
 // (packages/fatedb/src/storage/shard.ts).
 //
 // During splitHalf, isolateMovedBuckets allocates `++seq` and PUTs isolated R2 objects before

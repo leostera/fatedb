@@ -1,6 +1,6 @@
 // Index shard splits, adoption, root reports, and bucket selection in the manifest
-// (packages/fatedb/src/storage/shard.ts, IndexShardDO.split & adopt; root.ts,
-// GraphRootDO.report & manifestBuckets).
+// (packages/fatedb/src/storage/shard.ts, FateIndexShardDO.split & adopt; root.ts,
+// FateGraphControlDO.report & manifestBuckets).
 //
 // Bucket 1 holds segment 1 (an active fact at watermark 1) on shard 0 (depth 0). The root splits
 // shard 0 into leaves (depth 1, prefix 0) and (depth 1, prefix 1), transferring bucket 1 to shard

@@ -1,12 +1,12 @@
-// IndexShardDO.split() child adoption when the moved half has 0 segments
+// FateIndexShardDO.split() child adoption when the moved half has 0 segments
 // (packages/fatedb/src/storage/shard.ts & storage/root.ts).
 //
 // A shard splits into left (kept) and right (moved) halves. Even when the moved half currently
 // owns 0 segments (all facts happened to hash into the left half's buckets):
 //   - `ADOPT_EMPTY_CHILD = false`: skipping `adopt()` leaves the child shard unreported in
-//     `GraphRootDO.shards`, blocking `graphWatermark` from ever advancing past `published`!
+//     `FateGraphControlDO.shards`, blocking `graphWatermark` from ever advancing past `published`!
 //   - `ADOPT_EMPTY_CHILD = true`: `split()` always calls `adopt()` on the child (which immediately
-//     calls `report()`), so the child joins `GraphRootDO.shards` and watermark continues advancing.
+//     calls `report()`), so the child joins `FateGraphControlDO.shards` and watermark continues advancing.
 
 const ADOPT_EMPTY_CHILD: Bool;
 

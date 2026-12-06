@@ -26,8 +26,8 @@ import { epochOf, firstTsOf } from "../../src/storage/keys.js";
 import { writeLogChunk } from "../../src/storage/log.js";
 import { readManifest } from "../../src/storage/manifest.js";
 import { createGraph, forgetLayouts, query, transact } from "../../src/storage/operations.js";
-import type { ProjectionDO } from "../../src/storage/projection.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FateProjectionDO } from "../../src/storage/projection.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { emptyLatencyHist, observeLatency } from "../../src/telemetry/model.js";
 import { sqlOf } from "../storage/support/graphs.js";
 import { flushAndPublish, testEnv, textFact, useVirtualClock } from "./harness.js";
@@ -44,7 +44,7 @@ describe("spock campaign regressions (worker)", () => {
       await stub.start({ graph, projection });
 
       // Seed both a stale 'backfill' pending batch and a 'live' pending batch directly in SQLite.
-      await runInDurableObject(stub, (p: ProjectionDO) => {
+      await runInDurableObject(stub, (p: FateProjectionDO) => {
         const sql = sqlOf(p);
         const now = Date.now();
         sql.exec(
@@ -58,7 +58,7 @@ describe("spock campaign regressions (worker)", () => {
       });
 
       await stub.replayFromStart({ graph, projection });
-      const remaining = await runInDurableObject(stub, (p: ProjectionDO) =>
+      const remaining = await runInDurableObject(stub, (p: FateProjectionDO) =>
         sqlOf(p).exec<{ n: number }>("SELECT COUNT(*) AS n FROM pending_batches").one().n);
       expect(remaining).toBe(0);
 
@@ -143,7 +143,7 @@ describe("spock campaign regressions (worker)", () => {
       });
 
       const stub = projectionStub(testEnv, graph, projection);
-      await runInDurableObject(stub, (p: ProjectionDO) => {
+      await runInDurableObject(stub, (p: FateProjectionDO) => {
         sqlOf(p).exec(
           "INSERT INTO partition_cursors (partition, last_seq, last_ts, last_offset, last_chunk_key) VALUES (0, 89, 0, 0, '') ON CONFLICT (partition) DO UPDATE SET last_seq = 89, last_ts = 0, last_offset = 0, last_chunk_key = ''",
         );
@@ -154,7 +154,7 @@ describe("spock campaign regressions (worker)", () => {
       clock.advance(1_100);
       await runDurableObjectAlarm(stub);
 
-      const lastSeq = await runInDurableObject(stub, (p: ProjectionDO) =>
+      const lastSeq = await runInDurableObject(stub, (p: FateProjectionDO) =>
         sqlOf(p).exec<{ last_seq: number }>("SELECT last_seq FROM partition_cursors WHERE partition = 0").toArray()[0]?.last_seq ?? 0);
       expect(lastSeq).toBeLessThan(91);
 
@@ -186,7 +186,7 @@ describe("spock campaign regressions (worker)", () => {
 
       const shard = shardStub(testEnv, graph, 0);
       const observedSeqsDuringPut: number[] = [];
-      await runInDurableObject(shard, async (s: IndexShardDO) => {
+      await runInDurableObject(shard, async (s: FateIndexShardDO) => {
         const envObj = Reflect.get(s, "env");
         const bucket = Reflect.get(envObj, "INDEX");
         const origPut = Reflect.get(bucket, "put").bind(bucket);

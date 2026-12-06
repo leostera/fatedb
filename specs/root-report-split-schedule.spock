@@ -1,4 +1,4 @@
-// GraphRootDO.report() scheduling manifest publish when considerSplit() updates this.current
+// FateGraphControlDO.report() scheduling manifest publish when considerSplit() updates this.current
 // (packages/fatedb/src/storage/root.ts).
 //
 // When a shard sends an unchanged report with `split: true`, `considerSplit()` mutates

@@ -57,7 +57,7 @@ export type { AdoptInput, FlushStat, ShardInput, ShardStatus } from "./environme
 
 type Meta = { graph: string; depth: number; prefix: number; layout: PartitionLayout; watermark: number; seq: number; facts: number };
 
-export class IndexShardDO extends DurableObject<StorageEnv> implements ShardRpc {
+export class FateIndexShardDO extends DurableObject<StorageEnv> implements ShardRpc {
   private readonly sql = this.ctx.storage.sql;
   private meta: Meta | null = null;
   private buckets = new Map<number, SegmentRef[]>();

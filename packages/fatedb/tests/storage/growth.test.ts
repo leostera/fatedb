@@ -10,9 +10,9 @@ import { epochOf, hash32 } from "../../src/storage/keys.js";
 import { homeOf, partitionCount, partitionLayout } from "../../src/storage/layout.js";
 import { readLog } from "../../src/storage/log.js";
 import { forgetLayouts, query, status, transact, type TransactReceipt } from "../../src/storage/operations.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { BUCKETS, bucketOf } from "../../src/storage/facts.js";
 import { callInternal, freshGraph, getTestEnv, readInternal, writeInternal } from "./support/graphs.js";
 import { refuseOnce, type Refusal } from "./support/refuse.js";
@@ -135,7 +135,7 @@ describe("growing while storage fails", () => {
     const graph = await freshGraph("g", 2, 1);
     const zero = partitionStub(testEnv, graph, 0);
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(zero, (partition: PartitionDO) => {
+    await runInDurableObject(zero, (partition: FatePartitionDO) => {
       refusal = refuseOnce(partition, (query, bindings) => {
         if (!query.startsWith("INSERT INTO layout")) return false;
         const parsed: { eras: unknown[] } = JSON.parse(String(bindings[0]));
@@ -146,11 +146,11 @@ describe("growing while storage fails", () => {
       version: 2,
       eras: [{ version: 1, from: 0, count: 2, since: 0, at: 0 }, { version: 2, from: 2, count: 2, since: 0, at: 1 }],
     };
-    await expect(runInDurableObject(zero, (p: PartitionDO) => p.install({ graph, partition: 0, layout: candidate }))).rejects.toThrow("storage refused");
+    await expect(runInDurableObject(zero, (p: FatePartitionDO) => p.install({ graph, partition: 0, layout: candidate }))).rejects.toThrow("storage refused");
     const grown = await rootStub(testEnv, graph).resize({ graph, partitions: 4 });
     expect(refusal.refused).toBe(1);
     await evictDurableObject(zero);
-    const known = await runInDurableObject(zero, (partition: PartitionDO) =>
+    const known = await runInDurableObject(zero, (partition: FatePartitionDO) =>
       readInternal<ReturnType<typeof partitionLayout> | null>(partition, "known"));
     expect(known?.version).toBe(grown.version);
     expect(known?.eras.at(-1)?.since).toBe(grown.eras.at(-1)?.since);
@@ -225,7 +225,7 @@ describe("splitting an index shard while storage fails", () => {
     const first = await Promise.all(fields.map((field, i) => write(graph, [fact(`app:task:a${i}`, "a", field)])));
     await waitForWatermark(graph, lastEpoch(first));
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(shardStub(testEnv, graph, 1), (half: IndexShardDO) => {
+    await runInDurableObject(shardStub(testEnv, graph, 1), (half: FateIndexShardDO) => {
       refusal = refuseOnce(half, (query) => query.startsWith("INSERT INTO shard"));
     });
     await rootStub(testEnv, graph).split({ graph, prefix: 0 });
@@ -243,13 +243,13 @@ describe("splitting an index shard while storage fails", () => {
     const first = await Promise.all(fields.map((field, i) => write(graph, [fact(`app:task:a${i}`, "a", field)])));
     await waitForWatermark(graph, lastEpoch(first));
     let lost = 0;
-    await runInDurableObject(shardStub(testEnv, graph, 1), (half: IndexShardDO) => {
+    await runInDurableObject(shardStub(testEnv, graph, 1), (half: FateIndexShardDO) => {
       const report = readInternal<() => Promise<void>>(half, "report").bind(half);
       writeInternal(half, "report", () => (lost++ === 0 ? Promise.reject(new Error("the report was lost (test)")) : report()));
     });
     type Leaves = Readonly<{ shards: readonly unknown[] }>;
     const named: string[][] = [];
-    await runInDurableObject(rootStub(testEnv, graph), (root: GraphRootDO) => {
+    await runInDurableObject(rootStub(testEnv, graph), (root: FateGraphControlDO) => {
       const putManifest = readInternal<(layout: Leaves, watermark: number) => Promise<void>>(root, "putManifest").bind(root);
       writeInternal(root, "putManifest", (layout: Leaves, watermark: number) => {
         if (layout.shards.length === 2) named.push(Object.keys(callInternal<Record<string, unknown>>(root, "manifestBuckets", layout)));
@@ -275,10 +275,10 @@ describe("splitting an index shard while storage fails", () => {
     await waitForWatermark(graph, epochOf(first.key.ts));
     const root = rootStub(testEnv, graph);
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(root, (r: GraphRootDO) => {
+    await runInDurableObject(root, (r: FateGraphControlDO) => {
       refusal = refuseOnce(r, (query) => query.startsWith("INSERT INTO root"));
     });
-    await expect(runInDurableObject(root, (r: GraphRootDO) => r.split({ graph, prefix: 0 }))).rejects.toThrow("storage refused");
+    await expect(runInDurableObject(root, (r: FateGraphControlDO) => r.split({ graph, prefix: 0 }))).rejects.toThrow("storage refused");
     const before = (await status(testEnv, graph)).root.layout;
     await evictDurableObject(root);
     expect(refusal.refused).toBe(1);
@@ -292,7 +292,7 @@ describe("splitting an index shard while storage fails", () => {
     const root = rootStub(testEnv, graph);
 
     // Inject a pending growth in SQLite (simulating crash before publishGrowth finished), then evict & restart root.
-    await runInDurableObject(root, (_r: GraphRootDO, state) => {
+    await runInDurableObject(root, (_r: FateGraphControlDO, state) => {
       const row = state.storage.sql.exec<{ layout: string }>("SELECT layout FROM root WHERE id = 1").one();
       const cur: { version: number; eras: { version: number; from: number; count: number; since: number; at?: number }[]; shards: unknown[]; firstDepth: number } = JSON.parse(row.layout);
       const pending = {
@@ -306,7 +306,7 @@ describe("splitting an index shard while storage fails", () => {
     await evictDurableObject(root);
 
     // While pending is loaded from SQLite, a shard's split request (via report -> considerSplit) must wait without clobbering shards.
-    const beforePublish = await runInDurableObject(root, async (r: GraphRootDO) => {
+    const beforePublish = await runInDurableObject(root, async (r: FateGraphControlDO) => {
       const rep = await r.report({ graph, leaf: { depth: 0, prefix: 0 }, watermark: epochOf(first.key.ts), facts: 1, seq: 1, buckets: {}, split: true });
       return rep.layout;
     });
@@ -335,14 +335,14 @@ describe("a graph laid out by 0.1", () => {
   // 0.1 kept a fixed layout: in the root, `layout` and the shards' reports in `shards`; in a shard, `meta`.
   async function asIn01(graph: string, partitions: number, shards: number) {
     const root = rootStub(testEnv, graph);
-    await runInDurableObject(root, (_r: GraphRootDO, state) => {
+    await runInDurableObject(root, (_r: FateGraphControlDO, state) => {
       state.storage.sql.exec("CREATE TABLE layout (id INTEGER PRIMARY KEY CHECK (id = 1), graph TEXT NOT NULL, partitions INTEGER NOT NULL, shards INTEGER NOT NULL, published INTEGER NOT NULL)");
       state.storage.sql.exec("INSERT INTO layout (id, graph, partitions, shards, published) VALUES (1, ?, ?, ?, 123)", graph, partitions, shards);
       state.storage.sql.exec("CREATE TABLE shards (shard INTEGER PRIMARY KEY, watermark INTEGER NOT NULL, facts INTEGER NOT NULL, buckets TEXT NOT NULL)");
       for (let k = 0; k < shards; k++) state.storage.sql.exec("INSERT INTO shards (shard, watermark, facts, buckets) VALUES (?, ?, ?, '{}')", k, 130 - k, 5 + k);
     });
     const shard = shardStub(testEnv, graph, shards - 1);
-    await runInDurableObject(shard, (_s: IndexShardDO, state) => {
+    await runInDurableObject(shard, (_s: FateIndexShardDO, state) => {
       state.storage.sql.exec(`CREATE TABLE meta (id INTEGER PRIMARY KEY CHECK (id = 1), graph TEXT NOT NULL, partitions INTEGER NOT NULL,
         shards INTEGER NOT NULL, shard INTEGER NOT NULL, watermark INTEGER NOT NULL, seq INTEGER NOT NULL, facts INTEGER NOT NULL)`);
       state.storage.sql.exec("INSERT INTO meta (id, graph, partitions, shards, shard, watermark, seq, facts) VALUES (1, ?, ?, ?, ?, 125, 3, 7)", graph, partitions, shards, shards - 1);
@@ -362,7 +362,7 @@ describe("a graph laid out by 0.1", () => {
     expect(s).toMatchObject({ watermark: 123, shardWatermarks: { "0": 130, "1": 129 }, indexed: { facts: 11 } });
     expect(await shard.status()).toMatchObject({ shard: 1, depth: 1, layoutVersion: 1, watermark: 125, facts: 7 });
     // The old tables are gone, so the next start does not adopt again.
-    await runInDurableObject(root, (_r: GraphRootDO, state) => {
+    await runInDurableObject(root, (_r: FateGraphControlDO, state) => {
       expect(state.storage.sql.exec("SELECT name FROM sqlite_master WHERE name IN ('layout', 'shards')").toArray()).toEqual([]);
     });
   });
@@ -371,9 +371,9 @@ describe("a graph laid out by 0.1", () => {
     const graph = `old${Date.now().toString(36)}-p64`;
     const { root, shard } = await asIn01(graph, 64, 3);
     // In the object: workerd reports an RPC method's error as uncaught besides rejecting the call.
-    await expect(runInDurableObject(root, (r: GraphRootDO) => r.layout({ graph }))).rejects.toThrow(/laid out by FateDB 0.1 with 3 index shards/);
+    await expect(runInDurableObject(root, (r: FateGraphControlDO) => r.layout({ graph }))).rejects.toThrow(/laid out by FateDB 0.1 with 3 index shards/);
     expect(await shard.status()).toMatchObject({ shard: -1 });
-    await runInDurableObject(root, (_r: GraphRootDO, state) => {
+    await runInDurableObject(root, (_r: FateGraphControlDO, state) => {
       expect(state.storage.sql.exec("SELECT partitions, shards FROM layout").toArray()).toEqual([{ partitions: 64, shards: 3 }]);
     });
   });
@@ -388,6 +388,6 @@ describe("a partition", () => {
     await p1.claim({ graph, partition: 1, tokenHash: "0".repeat(32), layout: grown });
     await evictDurableObject(p1);
     expect((await p1.stats()).layoutVersion).toBe(2);
-    await runInDurableObject(p1, (p: PartitionDO) => expect(readInternal(p, "known")).toEqual(grown));
+    await runInDurableObject(p1, (p: FatePartitionDO) => expect(readInternal(p, "known")).toEqual(grown));
   });
 });

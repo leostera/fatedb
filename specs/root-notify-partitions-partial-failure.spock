@@ -1,4 +1,4 @@
-// GraphRootDO.notifyPartitions() partial-failure watermark tracking
+// FateGraphControlDO.notifyPartitions() partial-failure watermark tracking
 // (packages/fatedb/src/storage/root.ts).
 //
 // `notifyPartitions` sends `watermark({ watermark: w })` to every partition via `Promise.allSettled`:

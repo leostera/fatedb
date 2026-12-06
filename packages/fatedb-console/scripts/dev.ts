@@ -51,7 +51,7 @@ const durable = (exportName: string) => ({ type: "durable-object" as const, work
 const runtime = new Miniflare({ host: "127.0.0.1", port: 0, resourcePersistencePath: resolve(state, "state"), telemetry: { enabled: false }, log: new Log(LogLevel.WARN), workers: [
   {
     config: { name: "my-db", manifest: module(await readFile(resolve(state, "build/service.mjs"), "utf8")), compatibilityDate: "2026-10-13", compatibilityFlags: ["nodejs_compat"], env: {
-      PARTITIONS: durable("PartitionDO"), SHARDS: durable("IndexShardDO"), ROOTS: durable("GraphRootDO"), INDEX: { type: "r2" },
+      PARTITIONS: durable("FatePartitionDO"), SHARDS: durable("FateIndexShardDO"), ROOTS: durable("FateGraphControlDO"), INDEX: { type: "r2" },
       // The two apps the sample traffic comes from, with grants as an app would have them.
       GRAPH_GRANTS: { type: "json", value: {
         console: { "*": ["read", "write"] }, loader: { "*": ["read", "write"] }, "shared-todo": { tasks: ["read", "write"] }, quickstart: { tasks: ["read", "write"] },
@@ -59,7 +59,7 @@ const runtime = new Miniflare({ host: "127.0.0.1", port: 0, resourcePersistenceP
       LOADER: { type: "worker-loader" },
       CONSOLE: { type: "json", value: { hostname: HOSTNAME, teamDomain: TEAM, aud: AUD, clientId: "console", name: "my-db", bucket: "my-db-index" } },
     }, exports: {
-      PartitionDO: { type: "durable-object", storage: "sqlite" }, IndexShardDO: { type: "durable-object", storage: "sqlite" }, GraphRootDO: { type: "durable-object", storage: "sqlite" },
+      FatePartitionDO: { type: "durable-object", storage: "sqlite" }, FateIndexShardDO: { type: "durable-object", storage: "sqlite" }, FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
     } },
     dev: { outboundService: { type: "fetcher", handler: (request) => {
       const res: ReturnType<typeof Response.json> = request.url === `https://${TEAM}/cdn-cgi/access/certs` ? Response.json(keys.certs) : new Response("offline", { status: 502 });

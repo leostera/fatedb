@@ -1,4 +1,4 @@
-// IndexShardDO.flush() and compactOnce() crash-safe sequence reservation before R2 PUT
+// FateIndexShardDO.flush() and compactOnce() crash-safe sequence reservation before R2 PUT
 // (packages/fatedb/src/storage/shard.ts).
 //
 // Segments in R2 are served with `Cache-Control: immutable` keyed by `(prefix, seq)`.

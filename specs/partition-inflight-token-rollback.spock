@@ -1,4 +1,4 @@
-// PartitionDO inFlightTokens barrier vs SQLite rollback and storage.sync abort
+// FatePartitionDO inFlightTokens barrier vs SQLite rollback and storage.sync abort
 // (packages/fatedb/src/storage/partition.ts: append, claim, flush).
 //
 // When a tokenized write is in flight on an old home partition and a concurrent `claim()` arrives

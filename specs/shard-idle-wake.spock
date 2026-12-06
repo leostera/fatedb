@@ -1,4 +1,4 @@
-// 1-tick idle stop and wake protocol across PartitionDO, GraphRootDO, and IndexShardDO
+// 1-tick idle stop and wake protocol across FatePartitionDO, FateGraphControlDO, and FateIndexShardDO
 // (packages/fatedb/src/storage/partition.ts, root.ts, shard.ts).
 //
 // After a shard flushes a write and sees its report confirmed in the published manifest

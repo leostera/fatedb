@@ -1,7 +1,7 @@
 // Monotonicity of the published manifest watermark in R2 across SQL failures, restarts, and splits
-// (packages/fatedb/src/storage/root.ts, GraphRootDO.report, alarm, split).
+// (packages/fatedb/src/storage/root.ts, FateGraphControlDO.report, alarm, split).
 //
-// In GraphRootDO.alarm, the root writes the manifest to R2 (putManifest) and then persists the new
+// In FateGraphControlDO.alarm, the root writes the manifest to R2 (putManifest) and then persists the new
 // published watermark in SQLite (UPDATE root SET published = ?). If the SQLite write fails (e.g.
 // output gate broken / storage fault) after R2 already holds the higher watermark, and the root
 // restarts or splits before another shard reports, graphWatermark(layout) falls back to the older

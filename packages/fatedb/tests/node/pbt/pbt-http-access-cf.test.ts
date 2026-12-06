@@ -180,8 +180,8 @@ describe("PBT Round 7: HTTP routes, body limits, Access/CSRF & Cloudflare config
           });
           expect(worker.name).toBe(name);
           expect(worker.env.INDEX).toEqual({ type: "r2", name: `${name}-index` });
-          expect(worker.env.PARTITIONS).toEqual({ type: "durable-object", worker: name, exportName: "PartitionDO" });
-          expect(worker.env.PROJECTIONS).toEqual({ type: "durable-object", worker: name, exportName: "ProjectionDO" });
+          expect(worker.env.PARTITIONS).toEqual({ type: "durable-object", worker: name, exportName: "FatePartitionDO" });
+          expect(worker.env.PROJECTIONS).toEqual({ type: "durable-object", worker: name, exportName: "FateProjectionDO" });
           if (withProjection) {
             expect(worker.env["PROJECTION_R2_0"]).toEqual({ type: "r2", name: `${name}-export` });
           }

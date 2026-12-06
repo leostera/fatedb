@@ -58,7 +58,7 @@ impl State {
     // Operator runs `backfill({ since: 15 })` where epochOf(15) = 1.
     action start_time_backfill(self) -> State {
         require !self.started;
-        // PartitionDO.logHead(wm):
+        // FatePartitionDO.logHead(wm):
         //   - If QUERY_PREV_EPOCH: asks for epoch <= 0 -> returns head.seq = 0 (if SQLite has none) or archived.
         //   - If !QUERY_PREV_EPOCH (BUG): asks for epoch <= 1 -> if seq=1 is still in SQLite, returns head.seq = 1!
         let head_seq = if QUERY_PREV_EPOCH {

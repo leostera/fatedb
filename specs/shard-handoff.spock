@@ -54,7 +54,7 @@ impl State {
     }
 
     // Root installs layout v2 (adding p1 starting at epoch 2) on partition 0.
-    // PartitionDO.install picks era_since = max(wallEpoch, closed + 1), so epoch 2 can only be chosen while p0_closed < 2.
+    // FatePartitionDO.install picks era_since = max(wallEpoch, closed + 1), so epoch 2 can only be chosen while p0_closed < 2.
     action grow_install_p0(self) -> State {
         require self.p0_layout_v == 1 && self.p0_closed < 2;
         Self { ..self, p0_layout_v: 2, p1_has_f2: true }

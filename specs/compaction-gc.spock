@@ -1,5 +1,5 @@
 // Shard compaction and R2 segment garbage collection (packages/fatedb/src/storage/shard.ts,
-// IndexShardDO.compactOnce & deleteRetired; root.ts, GraphRootDO.report & alarm).
+// FateIndexShardDO.compactOnce & deleteRetired; root.ts, FateGraphControlDO.report & alarm).
 //
 // A shard starts with two live segments {1, 2} in R2 and in the published manifest. Compaction
 // merges them into segment 3, writes 3 to R2, retires {1, 2}, and reports the new bucket list to

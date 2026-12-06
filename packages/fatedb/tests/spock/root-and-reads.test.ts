@@ -1,4 +1,4 @@
-// Closed-loop vitest-spock conformance tests for GraphRootDO & read-your-writes protocols:
+// Closed-loop vitest-spock conformance tests for FateGraphControlDO & read-your-writes protocols:
 //   12. specs/layout-evolution.spock
 //   13. specs/manifest-alarm.spock
 //   14. specs/manifest-monotonicity.spock
@@ -12,7 +12,7 @@ import { epochOf } from "../../src/storage/keys.js";
 import { partitionLayout, withEra, type Layout } from "../../src/storage/layout.js";
 import { forgetManifest, primeManifest, readManifest } from "../../src/storage/manifest.js";
 import { query, status, transact } from "../../src/storage/operations.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
 import { callInternal, readInternal } from "../storage/support/graphs.js";
 import { refuseOnce, type Refusal } from "../storage/support/refuse.js";
 import {
@@ -39,7 +39,7 @@ describe("spock conformance: root & reads", () => {
       });
 
       // Stage pending growth on root (persisted in SQLite).
-      const pending = await runInDurableObject(root, (r: GraphRootDO) => {
+      const pending = await runInDurableObject(root, (r: FateGraphControlDO) => {
         const cur = callInternal<Layout>(r, "requireLayout");
         const next = withEra(cur, 2, clock.now());
         callInternal(r, "store", { pending: next });
@@ -60,7 +60,7 @@ describe("spock conformance: root & reads", () => {
       trace.step("root_restart", { pending_mem: true, restarted: true });
 
       // Root finishes publishGrowth: idempotent p0.install MUST return the exact same `since`!
-      const grown = await runInDurableObject(root, (r: GraphRootDO) => callInternal<Promise<Layout>>(r, "publishGrowth"));
+      const grown = await runInDurableObject(root, (r: FateGraphControlDO) => callInternal<Promise<Layout>>(r, "publishGrowth"));
       expect(grown.version).toBe(2);
       const publishedEra = grown.eras[grown.eras.length - 1];
       expect(publishedEra?.since).toBe(installed.since);
@@ -142,7 +142,7 @@ describe("spock conformance: root & reads", () => {
       trace.step("report", { reported: 2, scheduled: true, alarm: { At: 0 } });
 
       // First manifest write fails in R2 -> root catches error and re-schedules alarm!
-      await runInDurableObject(root, async (r: GraphRootDO) => {
+      await runInDurableObject(root, async (r: FateGraphControlDO) => {
         const origPut = readInternal<unknown>(r, "putManifest");
         Reflect.set(r, "putManifest", () => Promise.reject(new Error("r2 put transient")));
         await r.alarm();
@@ -211,7 +211,7 @@ describe("spock conformance: root & reads", () => {
       // Alarm writes manifest(targetWm) to R2, then UPDATE root SET published fails!
       clock.advance(1_100);
       let refusal: Refusal = { refused: 0 };
-      await runInDurableObject(root, async (r: GraphRootDO) => {
+      await runInDurableObject(root, async (r: FateGraphControlDO) => {
         refusal = refuseOnce(r, (q) => q.startsWith("UPDATE root SET published"));
         await r.alarm();
       });
@@ -230,7 +230,7 @@ describe("spock conformance: root & reads", () => {
 
       // Alarm runs: syncPublishedFromR2() learns targetWm from R2 so R2 watermark MUST NOT regress!
       clock.advance(1_100);
-      await runInDurableObject(root, (r: GraphRootDO) => r.alarm());
+      await runInDurableObject(root, (r: FateGraphControlDO) => r.alarm());
       const mAfterSplitAlarm = await readManifest(testEnv, graph, true);
       expect(mAfterSplitAlarm?.watermark).toBe(targetWm);
       trace.step("alarm_ok", { db_published: 1, mem_published: 1, r2_synced: true, r2_wm: 1, max_observed_wm: 1 });

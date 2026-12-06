@@ -8,7 +8,7 @@ import { partitionStub, rootStub, shardStub, type StorageEnv } from "../../src/s
 import { hash32 } from "../../src/storage/keys.js";
 import { homeOf } from "../../src/storage/layout.js";
 import { createGraph, forgetLayouts, status } from "../../src/storage/operations.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
 import { callInternal, getTestEnv } from "../storage/support/graphs.js";
 
 export const testEnv: StorageEnv = getTestEnv();
@@ -68,9 +68,9 @@ export async function flushAndPublish(
   return st.root.watermark;
 }
 
-/** Triggers `GraphRootDO.grow(partitions)` directly via `runInDurableObject`. */
+/** Triggers `FateGraphControlDO.grow(partitions)` directly via `runInDurableObject`. */
 export async function growGraph(graph: string, partitions: number) {
-  return runInDurableObject(rootStub(testEnv, graph), (r: GraphRootDO) => callInternal(r, "grow", partitions));
+  return runInDurableObject(rootStub(testEnv, graph), (r: FateGraphControlDO) => callInternal(r, "grow", partitions));
 }
 
 /** Finds a `clientRequestToken` whose home partition changes from 0 (in 1 partition) to 1 (in 2 partitions) for `graph`. */

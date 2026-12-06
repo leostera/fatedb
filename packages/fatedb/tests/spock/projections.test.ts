@@ -1,4 +1,4 @@
-// Closed-loop vitest-spock conformance tests for ProjectionDO protocols (RFD0016):
+// Closed-loop vitest-spock conformance tests for FateProjectionDO protocols (RFD0016):
 //   16. specs/projection-alarm.spock
 //   17. specs/projection-backfill.spock
 //   18. specs/projection-delivery.spock
@@ -14,7 +14,7 @@ import { SCHEMA } from "../../src/domain/vocabulary.js";
 import { projectionStub } from "../../src/storage/environment.js";
 import { epochOf } from "../../src/storage/keys.js";
 import { createGraph, forgetLayouts, transact } from "../../src/storage/operations.js";
-import type { ProjectionDO } from "../../src/storage/projection.js";
+import type { FateProjectionDO } from "../../src/storage/projection.js";
 import {
   eventsNamed, flushAndPublish, partitionStub, testEnv, textFact, useVirtualClock,
 } from "./harness.js";
@@ -34,7 +34,7 @@ async function setupProjectionGraph(graph: string) {
   return session;
 }
 
-/** Runs ProjectionDO alarms step-by-step (no real sleeps) until `done` returns true or `maxTicks` is reached. */
+/** Runs FateProjectionDO alarms step-by-step (no real sleeps) until `done` returns true or `maxTicks` is reached. */
 async function drainProjection(
   graph: string,
   projection: string,
@@ -71,7 +71,7 @@ describe("spock conformance: projections", () => {
         alarm_state: 1, scan_active: false, woken_during_alarm: false,
       });
 
-      // Write entity 1 and publish wm1 -> root wakes ProjectionDO (alarm_state = 1).
+      // Write entity 1 and publish wm1 -> root wakes FateProjectionDO (alarm_state = 1).
       await transact(testEnv, graph, { facts: [textFact("app:pa:1", "one")] });
       const wm1 = await flushAndPublish(graph, clock, [0]);
       expect(wm1).toBeGreaterThan(0);
@@ -311,8 +311,8 @@ describe("spock conformance: projections", () => {
       await transact(testEnv, gDlq, { facts: [textFact("app:dlq:0", "a"), textFact("app:dlq:1", "b")] });
       await flushAndPublish(gDlq, clock, [0]);
 
-      // Fail R2 sink writes on ProjectionDO until both single-entity batches exhaust maxAttempts=2 and move to DLQ.
-      await runInDurableObject(stubDlq, async (p: ProjectionDO) => {
+      // Fail R2 sink writes on FateProjectionDO until both single-entity batches exhaust maxAttempts=2 and move to DLQ.
+      await runInDurableObject(stubDlq, async (p: FateProjectionDO) => {
         const envObj = Reflect.get(p, "env");
         const r2 = Reflect.get(envObj, "PROJECTION_R2_0");
         const origPut = Reflect.get(r2, "put");
@@ -370,7 +370,7 @@ describe("spock conformance: projections", () => {
       await transact(testEnv, gNo, { facts: [textFact("app:nodlq:0", "a"), textFact("app:nodlq:1", "b")] });
       await flushAndPublish(gNo, clock, [0]);
 
-      await runInDurableObject(stubNo, async (p: ProjectionDO) => {
+      await runInDurableObject(stubNo, async (p: FateProjectionDO) => {
         const envObj = Reflect.get(p, "env");
         const r2 = Reflect.get(envObj, "PROJECTION_R2_0");
         const origPut = Reflect.get(r2, "put");

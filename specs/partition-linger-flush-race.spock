@@ -1,4 +1,4 @@
-// PartitionDO adaptive commitLingerMs timer vs concurrent flush loop drainage
+// FatePartitionDO adaptive commitLingerMs timer vs concurrent flush loop drainage
 // (packages/fatedb/src/storage/partition.ts: enqueue & flush).
 //
 // Under high load, `enqueue` schedules a `lingerTimer` instead of calling `flush()` immediately

@@ -2,7 +2,7 @@
 // rollups and fingerprinted query statistics in SQLite, pruned automatically via alarm.
 //
 // Worker isolates aggregate calls locally in memory and flush compact batches in waitUntil.
-// TelemetryDO further coalesces incoming batches in memory and commits to SQLite once per 15 s
+// FateTelemetryDO further coalesces incoming batches in memory and commits to SQLite once per 15 s
 // bucket, keeping SQLite row writes bounded (~3–5M rows/mo, inside the Workers Paid free tier)
 // even at 100k ops/s, while merging unflushed deltas live on reads for zero-lag dashboards.
 
@@ -145,7 +145,7 @@ const TELEMETRY_MIGRATIONS: DurableMigrations = [
   },
 ];
 
-export class TelemetryDO extends DurableObject<StorageEnv> implements TelemetryRpc {
+export class FateTelemetryDO extends DurableObject<StorageEnv> implements TelemetryRpc {
   private readonly sql: SqlStorage;
   private readonly scheduler: DurabilityScheduler;
   private readonly alarms: DurabilityAlarms<"persist" | "prune">;

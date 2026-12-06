@@ -11,8 +11,8 @@ import { createTrace } from "vitest-spock";
 import { parseReadToken } from "../../src/domain/read-token.js";
 import { partitionLayout, withEra, type Layout } from "../../src/storage/layout.js";
 import { GraphError, forgetLayouts, transact } from "../../src/storage/operations.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
-import type { GraphRootDO } from "../../src/storage/root.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
+import type { FateGraphControlDO } from "../../src/storage/root.js";
 import { callInternal, readInternal, sqlOf, writeInternal } from "../storage/support/graphs.js";
 import {
   boolField, eventsNamed, findMovedToken, firstEvent, flushAndPublish, growGraph, lastEvent, numField,
@@ -20,7 +20,7 @@ import {
 } from "./harness.js";
 
 describe("spock conformance: writes & partitions", () => {
-  it("write-ordering-idempotency.spock: real PartitionDO replay, 409 conflict, and causal HLC ordering", async () => {
+  it("write-ordering-idempotency.spock: real FatePartitionDO replay, 409 conflict, and causal HLC ordering", async () => {
     const { graph, session } = await startTracedGraph("woi", 1, 1);
     const p1 = [textFact("app:e:1", "P1")];
     const p2 = [textFact("app:e:1", "P2")];
@@ -111,7 +111,7 @@ describe("spock conformance: writes & partitions", () => {
       let inserts = 0;
 
       const tFail = createTrace({ db_rows: [], mem_rows: [], handed_off: [], status: 0 });
-      await runInDurableObject(p0Fail, async (p: PartitionDO) => {
+      await runInDurableObject(p0Fail, async (p: FatePartitionDO) => {
         const sql = sqlOf(p);
         const origExec = sql.exec.bind(sql);
         const wrappedExec: SqlStorage["exec"] = (q, ...args) => {
@@ -160,7 +160,7 @@ describe("spock conformance: writes & partitions", () => {
     }
   });
 
-  it("partition-trim-alarm.spock: evicted PartitionDO recovers indexed watermark via ensureIndexing and trims after token window", async () => {
+  it("partition-trim-alarm.spock: evicted FatePartitionDO recovers indexed watermark via ensureIndexing and trims after token window", async () => {
     const clock = useVirtualClock();
     try {
       const { graph, session } = await startTracedGraph("ptrim", 1, 1);
@@ -179,7 +179,7 @@ describe("spock conformance: writes & partitions", () => {
         has_row: true, window_passed: false, root_published: 1, root_notified: 1, part_indexed: 1, alarm_set: true,
       });
 
-      // Evict PartitionDO: loses in-memory `indexed`, keeps SQLite row and alarm.
+      // Evict FatePartitionDO: loses in-memory `indexed`, keeps SQLite row and alarm.
       await evictDurableObject(p0);
       const afterEvict = await p0.stats();
       expect(afterEvict.rows).toBe(1);
@@ -190,7 +190,7 @@ describe("spock conformance: writes & partitions", () => {
       clock.advance(15_000);
       trace.step("expire_window", { window_passed: true });
 
-      // Fire PartitionDO alarm: calls root.ensureIndexing(), recovers indexed watermark, archives & trims row.
+      // Fire FatePartitionDO alarm: calls root.ensureIndexing(), recovers indexed watermark, archives & trims row.
       await runDurableObjectAlarm(p0);
       const afterTrim = await p0.stats();
       expect(afterTrim.rows).toBe(0);
@@ -289,7 +289,7 @@ describe("spock conformance: writes & partitions", () => {
       await transact(testEnv, graph, { facts: [textFact("app:g:warm", "w")] });
 
       // Stage pending growth at clock = 0 without publishing yet.
-      await runInDurableObject(root, (r: GraphRootDO) => {
+      await runInDurableObject(root, (r: FateGraphControlDO) => {
         const cur = callInternal<Layout>(r, "requireLayout");
         callInternal(r, "store", { pending: withEra(cur, 2, clock.now()) });
       });
@@ -306,7 +306,7 @@ describe("spock conformance: writes & partitions", () => {
       // Clock advances again, then publishGrowth completes (stamping era.at = publish time!).
       clock.advance(6_000);
       trace.step("tick", { clock: 2 });
-      const grown = await runInDurableObject(root, (r: GraphRootDO) => callInternal<Promise<Layout>>(r, "publishGrowth"));
+      const grown = await runInDurableObject(root, (r: FateGraphControlDO) => callInternal<Promise<Layout>>(r, "publishGrowth"));
       expect(grown.version).toBe(2);
       const era1 = grown.eras[grown.eras.length - 1];
       expect(era1?.at).toBe(clock.now());
@@ -368,7 +368,7 @@ describe("spock conformance: writes & partitions", () => {
       await flushAndPublish(graph, clock);
       trace.step("mark_indexed", { indexed: 1 });
 
-      await runInDurableObject(p0, async (p: PartitionDO) => {
+      await runInDurableObject(p0, async (p: FatePartitionDO) => {
         const pEnv = readInternal<Record<string, unknown>>(p, "env");
         const origWindow = pEnv["TOKEN_WINDOW_MS"];
         pEnv["TOKEN_WINDOW_MS"] = "300000";

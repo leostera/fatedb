@@ -1,6 +1,6 @@
 // Isolate-local, non-blocking telemetry recorder. Aggregates calls in memory over 15 s buckets
-// and ships compact batches to TelemetryDO in ctx.waitUntil() so telemetry never adds latency to
-// reads or writes and never fails a caller if TelemetryDO is unavailable.
+// and ships compact batches to FateTelemetryDO in ctx.waitUntil() so telemetry never adds latency to
+// reads or writes and never fails a caller if FateTelemetryDO is unavailable.
 
 import { fingerprintDatalog } from "../datalog/fingerprint.js";
 import type { ReadFailure, WriteFailure } from "../domain/failure.js";
@@ -209,7 +209,7 @@ function drainBatch(): TelemetryBatch | null {
   return { traffic, queries };
 }
 
-/** Flushes any isolate-buffered telemetry to TelemetryDO. Safe to call concurrently; never throws. */
+/** Flushes any isolate-buffered telemetry to FateTelemetryDO. Safe to call concurrently; never throws. */
 export async function flushTelemetry(env: StorageEnv): Promise<void> {
   const stub = telemetryStub(env);
   if (stub === null) {

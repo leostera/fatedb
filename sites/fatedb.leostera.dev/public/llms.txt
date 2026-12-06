@@ -20,7 +20,7 @@ $ bunx fatedb create onepiece-db
 Created onepiece-db: the FateDB instance "onepiece-db".
 
 $ cd onepiece-db && bun install
-+ fatedb@0.10.0
++ fatedb@0.11.0
 131 packages installed [4.84s]
 
 $ bun run deploy

@@ -1,7 +1,7 @@
-// GraphRootDO.alarm fresh layout read after awaiting syncPublishedFromR2
+// FateGraphControlDO.alarm fresh layout read after awaiting syncPublishedFromR2
 // (packages/fatedb/src/storage/root.ts).
 //
-// In GraphRootDO.alarm(), `syncPublishedFromR2()` awaits R2 I/O while `publishGrowth()` (kicked off
+// In FateGraphControlDO.alarm(), `syncPublishedFromR2()` awaits R2 I/O while `publishGrowth()` (kicked off
 // in waitUntil right before the await) or `split()` can concurrently update `this.current`.
 //   - `REREAD_LAYOUT_AFTER_SYNC = false`: alarm() snapshots `const layout = this.current` before
 //     `await syncPublishedFromR2()`, then writes `putManifest(layout, ...)` with stale partition

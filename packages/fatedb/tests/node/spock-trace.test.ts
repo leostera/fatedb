@@ -28,7 +28,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const traceDescribe = findSpockBinary() === null ? describe.skip : describe;
 
 traceDescribe("spock trace runtime conformance", () => {
-  test("real Miniflare ProjectionDO runs conform to specs/projection-dlq.spock (DLQ enabled & disabled)", async () => {
+  test("real Miniflare FateProjectionDO runs conform to specs/projection-dlq.spock (DLQ enabled & disabled)", async () => {
     const directory = await mkdtemp(resolve(tmpdir(), "fatedb-spock-trace-dlq-"));
     let runtime: Miniflare | undefined;
     try {
@@ -107,7 +107,7 @@ traceDescribe("spock trace runtime conformance", () => {
               env: {
                 SERVICE: { type: "worker", worker: "service", props: { clientId: "writer" } },
                 SINK: { type: "worker", worker: "sink" },
-                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
               },
             },
           },
@@ -118,10 +118,10 @@ traceDescribe("spock trace runtime conformance", () => {
               compatibilityDate: "2026-10-13",
               compatibilityFlags: ["nodejs_compat"],
               env: {
-                PARTITIONS: { type: "durable-object", worker: "service", exportName: "PartitionDO" },
-                SHARDS: { type: "durable-object", worker: "service", exportName: "IndexShardDO" },
-                ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
-                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "ProjectionDO" },
+                PARTITIONS: { type: "durable-object", worker: "service", exportName: "FatePartitionDO" },
+                SHARDS: { type: "durable-object", worker: "service", exportName: "FateIndexShardDO" },
+                ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
+                PROJECTIONS: { type: "durable-object", worker: "service", exportName: "FateProjectionDO" },
                 INDEX: { type: "r2" },
                 GRAPH_GRANTS: { type: "json", value: { writer: { "*": ["read", "write"] } } },
                 PROJECTIONS_CONFIG: { type: "json", value: toJsonValue(parsed.configs) },
@@ -131,10 +131,10 @@ traceDescribe("spock trace runtime conformance", () => {
                 INDEX_CHECK_MS: { type: "text", value: "600000" },
               },
               exports: {
-                PartitionDO: { type: "durable-object", storage: "sqlite" },
-                IndexShardDO: { type: "durable-object", storage: "sqlite" },
-                GraphRootDO: { type: "durable-object", storage: "sqlite" },
-                ProjectionDO: { type: "durable-object", storage: "sqlite" },
+                FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+                FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+                FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+                FateProjectionDO: { type: "durable-object", storage: "sqlite" },
               },
             },
           },
@@ -209,7 +209,7 @@ traceDescribe("spock trace runtime conformance", () => {
       }, "batch 0 delivered after replay");
 
       const detailDlq = await driver<ProjectionDetail>("/proj", { graph: "gdlq", projection: "trace-dlq", op: "detail" });
-      // Map observed ProjectionDO event log (oldest-first) into specs/projection-dlq.spock actions + final state!
+      // Map observed FateProjectionDO event log (oldest-first) into specs/projection-dlq.spock actions + final state!
       const eventsOldestFirst = [...detailDlq.events].reverse();
       const idToBatch = new Map<string, number>([[b0.deliveryId, 0], [b1.deliveryId, 1]]);
       const dlqTrace: TraceLine[] = [
@@ -349,9 +349,9 @@ traceDescribe("spock trace runtime conformance", () => {
               compatibilityDate: "2026-10-13",
               compatibilityFlags: ["nodejs_compat"],
               env: {
-                PARTITIONS: { type: "durable-object", worker: "service", exportName: "PartitionDO" },
-                SHARDS: { type: "durable-object", worker: "service", exportName: "IndexShardDO" },
-                ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
+                PARTITIONS: { type: "durable-object", worker: "service", exportName: "FatePartitionDO" },
+                SHARDS: { type: "durable-object", worker: "service", exportName: "FateIndexShardDO" },
+                ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
                 INDEX: { type: "r2" },
                 GRAPH_GRANTS: { type: "json", value: { writer: { "*": ["read", "write"] } } },
                 INITIAL_PARTITIONS: { type: "text", value: "1" },
@@ -359,10 +359,10 @@ traceDescribe("spock trace runtime conformance", () => {
                 INDEX_CHECK_MS: { type: "text", value: "600000" },
               },
               exports: {
-                PartitionDO: { type: "durable-object", storage: "sqlite" },
-                IndexShardDO: { type: "durable-object", storage: "sqlite" },
-                GraphRootDO: { type: "durable-object", storage: "sqlite" },
-                ProjectionDO: { type: "durable-object", storage: "sqlite" },
+                FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+                FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+                FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+                FateProjectionDO: { type: "durable-object", storage: "sqlite" },
               },
             },
           },
@@ -487,19 +487,19 @@ traceDescribe("spock trace runtime conformance", () => {
               compatibilityDate: "2026-10-13",
               compatibilityFlags: ["nodejs_compat"],
               env: {
-                PARTITIONS: { type: "durable-object", worker: "service", exportName: "PartitionDO" },
-                SHARDS: { type: "durable-object", worker: "service", exportName: "IndexShardDO" },
-                ROOTS: { type: "durable-object", worker: "service", exportName: "GraphRootDO" },
+                PARTITIONS: { type: "durable-object", worker: "service", exportName: "FatePartitionDO" },
+                SHARDS: { type: "durable-object", worker: "service", exportName: "FateIndexShardDO" },
+                ROOTS: { type: "durable-object", worker: "service", exportName: "FateGraphControlDO" },
                 INDEX: { type: "r2" },
                 GRAPH_GRANTS: { type: "json", value: { writer: { "*": ["read", "write"] } } },
                 INITIAL_PARTITIONS: { type: "text", value: "1" },
                 INDEX_CHECK_MS: { type: "text", value: "1000" },
               },
               exports: {
-                PartitionDO: { type: "durable-object", storage: "sqlite" },
-                IndexShardDO: { type: "durable-object", storage: "sqlite" },
-                GraphRootDO: { type: "durable-object", storage: "sqlite" },
-                ProjectionDO: { type: "durable-object", storage: "sqlite" },
+                FatePartitionDO: { type: "durable-object", storage: "sqlite" },
+                FateIndexShardDO: { type: "durable-object", storage: "sqlite" },
+                FateGraphControlDO: { type: "durable-object", storage: "sqlite" },
+                FateProjectionDO: { type: "durable-object", storage: "sqlite" },
               },
             },
           },

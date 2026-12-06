@@ -9,9 +9,9 @@ import type { AdminEnv } from "../../src/server/admin.js";
 import { partitionStub, projectionStub, shardStub, type StorageEnv } from "../../src/storage/environment.js";
 import { epochEndMs, epochOf } from "../../src/storage/keys.js";
 import { createGraph, forgetLayouts, status, transact } from "../../src/storage/operations.js";
-import type { PartitionDO } from "../../src/storage/partition.js";
-import type { ProjectionDO } from "../../src/storage/projection.js";
-import type { IndexShardDO } from "../../src/storage/shard.js";
+import type { FatePartitionDO } from "../../src/storage/partition.js";
+import type { FateProjectionDO } from "../../src/storage/projection.js";
+import type { FateIndexShardDO } from "../../src/storage/shard.js";
 import { callInternal, getTestEnv } from "./support/graphs.js";
 import { refuseOnce, type Refusal } from "./support/refuse.js";
 
@@ -224,7 +224,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
     // Retract the fact and run full shard compaction so the segment drops the retraction completely!
     const w2 = await transact(testEnv, graph, { facts: [textFact("app:e:1", "app:tag", "v1", true)] });
     await waitForWatermark(graph, epochOf(w2.key.ts));
-    await runInDurableObject(shardStub(testEnv, graph, 0), async (sh: IndexShardDO) => {
+    await runInDurableObject(shardStub(testEnv, graph, 0), async (sh: FateIndexShardDO) => {
       await callInternal<Promise<void>>(sh, "compactOnce");
     });
 
@@ -234,7 +234,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
     expect((await readR2Doc("compact/", graph, "app:e:1"))?.facts).toEqual([]);
   });
 
-  it("does not skip rows when PartitionDO archives rows [1..2] into an R2 chunk mid-consumption", async () => {
+  it("does not skip rows when FatePartitionDO archives rows [1..2] into an R2 chunk mid-consumption", async () => {
     forgetLayouts();
     const graph = "proj-archive";
     await createGraph(testEnv, graph, { partitions: 1, shards: 1 });
@@ -245,14 +245,14 @@ describe("projections (storage & built-in R2 exporter)", () => {
     await waitForProjection(graph, "r2-archive", (s) => s.cursorWatermark >= epochOf(w1.key.ts) && s.counters.pendingBatches === 0);
     expect((await readR2Doc("arch/", graph, "app:a:1"))?.facts.length).toBe(1);
 
-    // Pause projection, write row 2, wait for watermark, then force PartitionDO to archive [1..2] into chunk 000000000001.json!
+    // Pause projection, write row 2, wait for watermark, then force FatePartitionDO to archive [1..2] into chunk 000000000001.json!
     const stub = projectionStub(testEnv, graph, "r2-archive");
     await stub.stop({ graph, projection: "r2-archive" });
 
     const w2 = await transact(testEnv, graph, { facts: [textFact("app:a:2", "app:v", "two")] });
     await waitForWatermark(graph, epochOf(w2.key.ts));
 
-    await runInDurableObject(partitionStub(testEnv, graph, 0), async (p: PartitionDO) => {
+    await runInDurableObject(partitionStub(testEnv, graph, 0), async (p: FatePartitionDO) => {
       await p.watermark({ watermark: epochOf(w2.key.ts) });
       // Archive & trim rows as if token window has elapsed.
       await callInternal<Promise<void>>(p, "archiveAndTrim", Date.now() + 60_000);
@@ -459,7 +459,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
     expect((await readR2Doc("entities/", graph, "onepiece:brook"))?.facts.length).toBe(1);
 
     // Concurrent stop() while alarm() is running must remain stopped after alarm finishes!
-    await runInDurableObject(stub, async (proj: ProjectionDO) => {
+    await runInDurableObject(stub, async (proj: FateProjectionDO) => {
       const alarmPromise = proj.alarm();
       await proj.stop({ graph, projection: "r2-all" });
       await alarmPromise;
@@ -477,7 +477,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
 
     // 1. Refuse the SQLite pending_batches INSERT once -> cursor + batch must roll back atomically and retry cleanly!
     let refusal: Refusal = { refused: 0 };
-    await runInDurableObject(stub, (proj: ProjectionDO) => {
+    await runInDurableObject(stub, (proj: FateProjectionDO) => {
       refusal = refuseOnce(proj, (q) => q.startsWith("INSERT INTO pending_batches"));
     });
 
@@ -490,7 +490,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
     // 2. Concurrent wake() during a running alarm() must mark runningAlarm.woken so the follow-up alarm fires.
     const w2 = await transact(testEnv, graph, { facts: [textFact("onepiece:character:woken", "onepiece:name", "Woken")] });
     await waitForWatermark(graph, epochOf(w2.key.ts));
-    await runInDurableObject(stub, async (proj: ProjectionDO, state) => {
+    await runInDurableObject(stub, async (proj: FateProjectionDO, state) => {
       const alarmRun = proj.alarm();
       await proj.wake({ graph, projection: "r2-all", watermark: epochOf(w2.key.ts) + 1, partitions: 1 });
       await alarmRun;
@@ -515,10 +515,10 @@ describe("projections (storage & built-in R2 exporter)", () => {
     const stub = projectionStub(testEnv, graph, "r2-archive");
     await waitForProjection(graph, "r2-archive", (s) => s.cursorWatermark >= epochOf(w2.key.ts) && s.counters.pendingBatches === 0);
 
-    // Archive both rows into R2 chunks and trim them out of PartitionDO SQLite!
+    // Archive both rows into R2 chunks and trim them out of FatePartitionDO SQLite!
     const p0 = partitionStub(testEnv, graph, 0);
     await p0.watermark({ watermark: epochOf(w2.key.ts) });
-    await runInDurableObject(p0, async (p: PartitionDO) => {
+    await runInDurableObject(p0, async (p: FatePartitionDO) => {
       await callInternal<Promise<void>>(p, "archiveAndTrim", Date.now() + 60_000);
     });
 

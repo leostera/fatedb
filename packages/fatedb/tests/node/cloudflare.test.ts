@@ -15,17 +15,17 @@ test("an instance's Worker binds its storage, grants and loader, and has no publ
   assert.equal(worker.workersDev, false);
   assert.equal(worker.previewUrls, false);
   assert.deepEqual(worker.env, {
-    PARTITIONS: { type: "durable-object", worker: "my-db", exportName: "PartitionDO" },
-    SHARDS: { type: "durable-object", worker: "my-db", exportName: "IndexShardDO" },
-    ROOTS: { type: "durable-object", worker: "my-db", exportName: "GraphRootDO" },
-    PROJECTIONS: { type: "durable-object", worker: "my-db", exportName: "ProjectionDO" },
-    TELEMETRY: { type: "durable-object", worker: "my-db", exportName: "TelemetryDO" },
+    PARTITIONS: { type: "durable-object", worker: "my-db", exportName: "FatePartitionDO" },
+    SHARDS: { type: "durable-object", worker: "my-db", exportName: "FateIndexShardDO" },
+    ROOTS: { type: "durable-object", worker: "my-db", exportName: "FateGraphControlDO" },
+    PROJECTIONS: { type: "durable-object", worker: "my-db", exportName: "FateProjectionDO" },
+    TELEMETRY: { type: "durable-object", worker: "my-db", exportName: "FateTelemetryDO" },
     INDEX: { type: "r2", name: "my-db-index" },
     GRAPH_GRANTS: { type: "json", value: { "my-app": { "*": ["read", "write"] } } },
     LOADER: { type: "worker-loader" },
   });
   assert.equal("domains" in worker, false);
-  assert.deepEqual(Object.keys(worker.exports ?? {}), ["PartitionDO", "IndexShardDO", "GraphRootDO", "ProjectionDO", "TelemetryDO"]);
+  assert.deepEqual(Object.keys(worker.exports ?? {}), ["FatePartitionDO", "FateIndexShardDO", "FateGraphControlDO", "FateProjectionDO", "FateTelemetryDO"]);
 });
 
 test("a console gives the instance its hostname, and binds the Access application to check", () => {
@@ -88,10 +88,10 @@ test("fatedb auto-wires CACHE_ORIGIN from console hostname and supports cost-tun
   assert.deepEqual(tuned.env.FLUSH_MS, { type: "text", value: "5000" });
   assert.deepEqual(tuned.env.INITIAL_PARTITIONS, { type: "text", value: "2" });
   assert.deepEqual(tuned.env.ANALYTICS, { type: "analytics-engine-dataset", name: "fatedb_events" });
-  // Without console, configuring `analytics` defaults TELEMETRY_MODE to "analytics" (skipping TelemetryDO).
+  // Without console, configuring `analytics` defaults TELEMETRY_MODE to "analytics" (skipping FateTelemetryDO).
   assert.deepEqual(tuned.env.TELEMETRY_MODE, { type: "text", value: "analytics" });
 
-  // With console + analytics, TelemetryDO stays active by default unless telemetry: "analytics" is opted in.
+  // With console + analytics, FateTelemetryDO stays active by default unless telemetry: "analytics" is opted in.
   const both = fatedb({
     name: "my-db",
     entrypoint: "./index.ts",

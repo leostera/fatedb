@@ -4,7 +4,7 @@ import {
   COARSE_RETENTION_MS, emptyLatencyHist, FINE_RETENTION_MS, observeLatency,
 } from "../../src/telemetry/model.js";
 import { telemetryStub } from "../../src/storage/environment.js";
-import type { TelemetryDO } from "../../src/server/telemetry-do.js";
+import type { FateTelemetryDO } from "../../src/server/telemetry-do.js";
 import { getTestEnv, sqlOf } from "../storage/support/graphs.js";
 
 const testEnv = getTestEnv();
@@ -14,7 +14,7 @@ function stubOf(name: string) {
   return testEnv.TELEMETRY.get(testEnv.TELEMETRY.idFromName(name));
 }
 
-describe("TelemetryDO", () => {
+describe("FateTelemetryDO", () => {
   it("ingests dual-tier traffic and query stats, merges histograms, and enforces graph grant isolation", async () => {
     const stub = stubOf(`tel-grants-${Date.now()}`);
     const now = Date.now();
@@ -138,7 +138,7 @@ describe("TelemetryDO", () => {
       });
     }
 
-    const beforeAlarm = await runInDurableObject(stub, (t: TelemetryDO) => {
+    const beforeAlarm = await runInDurableObject(stub, (t: FateTelemetryDO) => {
       const sql = sqlOf(t);
       const rows = sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM traffic_cells").one().n;
       const indexes = sql.exec<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index' AND name IN ('traffic_cells_tier_bucket', 'query_cells_tier_bucket')").toArray();
@@ -153,7 +153,7 @@ describe("TelemetryDO", () => {
 
     // Alarm commits all 3 ingests as 2 coalesced rows (fine + coarse).
     await stub.flush();
-    const afterAlarm = await runInDurableObject(stub, (t: TelemetryDO) =>
+    const afterAlarm = await runInDurableObject(stub, (t: FateTelemetryDO) =>
       sqlOf(t).exec<{ n: number }>("SELECT COUNT(*) AS n FROM traffic_cells").one().n);
     expect(afterAlarm).toBe(2);
 

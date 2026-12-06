@@ -1,4 +1,4 @@
-// ProjectionDO.stepBackfill monotonic generation guard under workerd frozen Date.now()
+// FateProjectionDO.stepBackfill monotonic generation guard under workerd frozen Date.now()
 // (packages/fatedb/src/storage/projection.ts).
 //
 // In Cloudflare Workers, `Date.now()` does not advance between I/O calls. If a second

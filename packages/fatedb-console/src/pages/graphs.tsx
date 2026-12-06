@@ -12,7 +12,8 @@ const keyOf = (g: GraphSummary, k: Key): string | number =>
   k === "id" ? g.id : k === "facts" ? g.facts : k === "segments" ? g.segments : k === "lag" ? g.lagMs ?? -1 : g.updatedAt;
 
 const RELEASES = [
-  { title: "FateDB 0.10: Rebranded to FateDB (`fatedb` on npm & CLI)", date: "Dec 5, 2026", href: RELEASE("v0.10.0"), badge: "New" },
+  { title: "FateDB 0.11: Namespaced Fate*DO Durable Objects, Lean 4 + 73 Spock specs, live-trace fuzzing, and technical report", date: "Dec 6, 2026", href: RELEASE("v0.11.0"), badge: "New" },
+  { title: "FateDB 0.10: Rebranded to FateDB (`fatedb` on npm & CLI)", date: "Dec 5, 2026", href: RELEASE("v0.10.0") },
   { title: "FateDB 0.9: Manifest SWR + maxStalenessMs, queryMany, packed L0 segments, Analytics Engine telemetry mode, and Spock 0.13 proofs", date: "Dec 5, 2026", href: RELEASE("v0.9.0") },
   { title: "FateDB 0.8: Faster queries and cold starts, DO reliability fixes, and 20/20 closed-loop Spock trace conformance", date: "Dec 4, 2026", href: RELEASE("v0.8.0") },
   { title: "FateDB 0.7: Live observability, free cached reads, zero-burn idle graphs, and cheaper high-throughput writes", date: "Dec 3, 2026", href: RELEASE("v0.7.0") },

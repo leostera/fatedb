@@ -1,4 +1,4 @@
-// ProjectionDO retry backoff, error-pause recovery, dead-letter queue, replay, and discard
+// FateProjectionDO retry backoff, error-pause recovery, dead-letter queue, replay, and discard
 // (packages/fatedb/src/storage/projection.ts `deliverDueBatches`, `start`, `replayDeadLetters`,
 // `discardDeadLetters`).
 //

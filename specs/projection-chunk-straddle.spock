@@ -1,4 +1,4 @@
-// ProjectionDO.scanLiveChanges handling of archived R2 log chunks straddling targetWatermark
+// FateProjectionDO.scanLiveChanges handling of archived R2 log chunks straddling targetWatermark
 // (packages/fatedb/src/storage/projection.ts).
 //
 // If an archived R2 chunk contains transactions with `epoch > targetWatermark`:
