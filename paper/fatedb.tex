@@ -136,12 +136,11 @@ Decoupling writes (Durable Object SQLite WALs), indexing (asynchronous shard flu
 Rather than relying solely on unit tests, we engineered \fdb{} alongside a layered formal verification suite combining Z3-proved \spock{} state machines, closed-loop runtime trace conformance, and kernel-checked Lean~4 proofs.
 
 \paragraph{Contributions.}
-This report makes four contributions:
+This report makes three contributions:
 \begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
-  \item \textbf{Architecture (Sections~\ref{sec:model}--\ref{sec:query}):} An end-to-end serverless graph database combining HLC-stamped LWW facts, dynamically growing write partitions, dual-order (EAV/AVE) immutable R2 segments with Bloom filters and truncated block bounds, causal \code{ReadToken}s, conjunctive Datalog evaluation, header-only schema observation, and durable projections.
-  \item \textbf{Four-Layer Mechanized Verification (Section~\ref{sec:verification}):} 73 \spock{} specs (78 fixed models proved inductively in Z3), 100\% closed-loop \code{vitest-spock} coverage, five zero-\code{sorry} Lean~4 algorithmic proof modules checked by \code{leanchecker}, and 162 \semguard{} rules.
-  \item \textbf{Empirical Bug Taxonomy (Section~\ref{sec:bugs}):} A concrete account of 29 real bugs found and fixed during adversarial verification, demonstrating how formal monotonicity and concurrency invariants catch silent data-loss and authorization bugs missed by unit tests.
-  \item \textbf{Production Evaluation (Section~\ref{sec:eval}):} Live Cloudflare measurements covering cold start, 250--8,000\,q/s read scaling, mixed read/write workloads, and 99k\,writes/s horizontal write scaling, together with an honest accounting of current scope and limitations (Section~\ref{sec:limits}).
+  \item \textbf{Serverless Graph Architecture (Sections~\ref{sec:model}--\ref{sec:query}):} An end-to-end graph database combining HLC-stamped LWW facts, dynamically growing Durable Object write partitions, dual-order (EAV/AVE) immutable R2 segments with Bloom filters and truncated block bounds, causal \code{ReadToken}s, conjunctive Datalog evaluation, header-only schema observation, and durable projections.
+  \item \textbf{Mechanized Protocol and Algorithmic Guarantees (Section~\ref{sec:verification}):} A complete catalog of safety, liveness, and algorithmic invariants proved inductively across 73 \spock{}/Z3 protocol models and five zero-\code{sorry} Lean~4 modules verified by \code{leanchecker}, paired with \code{vitest-spock} conformance tests and 162 \semguard{} rules.
+  \item \textbf{Production Evaluation and Positioning (Sections~\ref{sec:eval}--\ref{sec:related}):} Live Cloudflare measurements covering cold start, 250--8,000\,q/s read scaling, mixed read/write workloads, and 99k\,writes/s horizontal write scaling, contextualized against existing graph, storage, and verification literature.
 \end{enumerate}
 
 \section{Data Model, Typed Values, and Schemas}
@@ -348,39 +347,30 @@ We therefore mechanized five self-contained Lean~4.36 modules in \code{formal/} 
   \item \textbf{\code{FateDB/JoinEquivalence.lean}:} Proves exact equivalence between FateDB's three physical join operators (\code{fieldIndexProbe}, \code{scanEntityJoin}, and batched \code{finalJoinBatched}) and canonical nested-loop relational Datalog evaluation.
 \end{enumerate}
 
-\section{Adversarial Bug-Hunting Campaign: 29 Real Bugs Found and Fixed}
-\label{sec:bugs}
+\subsection{Catalog of Proven Behaviors}
+\label{sec:proven}
 
-During an iterative five-wave adversarial audit of \code{packages/fatedb/src/}, every suspected interleaving, crash boundary, or mathematical invariant was formalized as a \spock{} spec or Lean theorem, verified with a failing bug model and live regression test, and fixed in production TypeScript.
-Table~\ref{tab:bugs} summarizes the 29 real bugs discovered and resolved.
+Table~\ref{tab:proven} catalogs the concrete distributed-protocol and algorithmic behaviors proved across our 73 \spock{}/Z3 specifications and five Lean~4 modules.
+In practice, formalizing these invariants directly against the implementation surfaced subtle defects before production exposure---for example, proving \code{hiBound\_mono} in \code{FateDB/SegmentBounds.lean} revealed that truncating block upper bounds via \code{slice(120).includes("\textbackslash uffff")} violated monotonicity on UTF-16 strings containing \code{\textbackslash uffff} past offset 120, allowing \code{blocksFor()} to terminate binary search early and skip matching blocks; replacing it with \code{charCodeAt(120) === 0xffff} restores both the upper-bound and strict monotonicity theorems for all UTF-16 inputs.
 
 \begin{table}[t]
 \centering
 \footnotesize
 \begin{tabularx}{\textwidth}{@{}llX@{}}
 \toprule
-\textbf{Subsystem} & \textbf{Count} & \textbf{Representative Real Bugs Caught \& Fixed} \\
+\textbf{Subsystem} & \textbf{Basis} & \textbf{Behaviors Proved Correct} \\
 \midrule
-\code{storage/segment.ts} & 2 & Non-monotonic \code{hiBound} (\code{slice(120).includes("\textbackslash uffff")}) caused \code{blocksFor()} binary search to silently drop matching blocks; empty segment encoded \code{Infinity}/\code{-Infinity} epochs failing JSON round-trip. \\
-\code{storage/shard.ts} & 4 & Unpersisted \code{seq} before R2 PUT in \code{flush}, \code{compactOnce}, and \code{isolateMovedBuckets} allowed crash-reused immutable keys; concurrent \code{start()} wake dropped during running \code{alarm()}; growth layout wake slept when old partitions had 0 txs. \\
-\code{storage/root.ts} & 4 & \code{alarm()} published stale pre-await \code{layout}; \code{create()} raced \code{alarm()} and clobbered \code{watermark > 0} with 0; \code{report(\{split:true\})} skipped scheduling manifest on layout change; \code{notifyPartitions()} advanced \code{notified} despite rejected partition RPCs. \\
-\code{storage/projection.ts} & 4 & Archived chunk straddling \code{targetWatermark} skipped future-epoch txs; \code{replayFromStart()} left stale \code{'backfill'} batches pending; frozen-clock same-ms backfill race; zombie pre-replay deliveries \& failure clobbering \code{status="stopped"}. \\
-\code{storage/manifest.ts} \& \code{source.ts} & 2 & Slow R2 manifest read regressed Workers Cache API (\code{caches.default}); rejected segment header/block promises stayed poisoned in \code{SegmentFlight} / \code{indexes}. \\
-\code{datalog/value.ts} \& \code{admin.ts} & 2 & \code{matchText}/\code{toSerdeValue} preserved raw map key order (failing Datalog joins on equal maps); \code{describeTerm} \code{inverseFunctional} used raw \code{JSON.stringify} instead of \code{canonicalValue}. \\
-\code{server/telemetry*} \& \code{access.ts} & 5 & Wildcard \code{"*"} telemetry ignored explicit per-graph denials (\code{"secret": []}); concurrent \code{flushTelemetry} \code{if}-check allowed overlapping \code{ingest()} RPCs; alarm flag stuck on transient failure; running-alarm race (eliminated via \code{durability}); slow JWKS fetch overwrote rotated keys. \\
-\code{client.ts} \& \code{server/mcp.ts} & 6 & \code{ReadSession.carry} pinned dead high watermark after graph recreation; \code{queryMany} omitted \code{answers.length === queries.length} check; MCP timeout leaked late rejection; \code{CodemodeApi} coerced \code{undefined} graphId to \code{"undefined"}; non-JSON sandbox return threw \code{SyntaxError}; oversized UTF-8 logs bypassed \code{MAX\_RESULT\_BYTES}. \\
+Writes, Tokens \& Growth & \spock{}/Z3 + Lean~4 & Atomic group commit (no partial batch persistence or stranded linger waiters); in-flight token rollback on SQL failure; exact-once token idempotency and 409 conflict preservation across partition growth eras via Jump Consistent Hashing and \code{earlierHomes()} fencing; archive-before-delete log coalescing; retention of idempotency tokens across \code{TOKEN\_WINDOW\_MS}; HLC strict causality (\code{after < stampTs}) and closed-epoch monotonicity; tokenized failover never duplicates writes. \\
+Index Shards, Compaction \& Splits & \spock{}/Z3 + Lean~4 & Pre-persisted monotonic R2 segment \code{seq} across flushes, compactions, and split isolations (write-once R2 immutability under crashes); closed-epoch-only handoff capped at pending growth-era \code{since - 1}; LWW merge associativity/commutativity/idempotency; tombstone retention on partial merges and exactness of full-bucket tombstone stripping at or below $W_{\mathrm{graph}}$; manifest-grace-period segment GC (no dangling live or packed-L0 references across splits); idempotent child \code{adopt()} (including empty children); running-alarm and growth-layout wake liveness. \\
+Root Control Plane \& Caching & \spock{}/Z3 & Monotonic R2 manifest watermark across restarts and conditional \code{create()} bootstrap; fresh post-await layout publication; layout-change scheduling on shard splits; partition notification advances only when all RPCs succeed; monotonic Workers Cache API updates; strict SWR bypass whenever cached watermark $< \mathrm{token}.w$; transient R2 failure eviction from \code{SegmentFlight}; no query-cache leakage across session tails. \\
+Reads, Datalog \& Schema & \spock{}/Z3 + Lean~4 & End-to-end causal read-your-writes across multi-partition tail trims and reloads; cross-session replay visibility barrier; \code{ReadToken} join-semilattice merge; single-snapshot consistency and arity checks for \code{queryMany}; client session reset on graph recreation and explicit-token isolation; canonical UTF-16 value escaping and monotonic truncated \code{[lo, hi]} block pruning; physical join equivalence (\code{fieldIndex}, \code{scanEntityJoin}, \code{finalJoinBatched}); order-independent canonical map matching; concurrent tuple-budget reservation; exact header-only \code{tagsOf} schema observation with \code{open} fallback; acyclic vocabulary traversal. \\
+Projections & \spock{}/Z3 & Monotonic generation fencing across \code{replayFromStart()} and same-ms backfills (no zombie pre-replay deliveries or stale pending backfill batches); straddling archived-chunk cursor completeness; stop-state preservation against concurrent delivery exhaustion; exact pending/DLQ accounting and disjointness under retries and DLQ replay; monotonic R2 sink watermark and tombstone ordering; path-traversal rejection in projection bindings. \\
+Auth, Telemetry \& MCP & \spock{}/Z3 & Explicit per-graph denial precedence over wildcard \code{"*"} grants in both data paths and telemetry queries; same-origin CSRF enforcement on Console mutations; monotonic Access JWKS cache under concurrent key rotation; serialized telemetry flushing and failure-safe alarm registration via \code{durability}; MCP sandbox timeout rejection isolation, non-JSON output safety, and bounded result/log size enforcement. \\
 \bottomrule
 \end{tabularx}
-\caption{Summary of the 29 production bugs discovered and fixed across Waves~1--5.}
-\label{tab:bugs}
+\caption{Summary of distributed-protocol and algorithmic behaviors proved correct in FateDB.}
+\label{tab:proven}
 \end{table}
-
-\paragraph{Case Study: Silent Block Loss in \code{hiBound} (Bug \#21).}
-Previously, \code{storage/segment.ts} truncated block upper bounds via
-\code{key.slice(120).includes("\textbackslash uffff") ? key : key.slice(0, 120) + "\textbackslash uffff"}.
-While this always satisfies $\mathrm{hiBound}(k) \ge k$, it violates \emph{monotonicity}: for $k_0 = \text{\code{"a"}}^{120}\text{\code{"a"}}$ and $k_1 = \text{\code{"a"}}^{120}\text{\code{"d\textbackslash uffff"}}$, we have $k_0 < k_1$ yet $\mathrm{hiBound}(k_0) = \text{\code{"a"}}^{120}\text{\code{"\textbackslash uffff"}} > \text{\code{"a"}}^{120}\text{\code{"d\textbackslash uffff"}} = \mathrm{hiBound}(k_1)$.
-When a subsequent block holds $k_2 = \text{\code{"a"}}^{120}\text{\code{"e"}}$, \code{blocksFor()} binary-searches on non-monotonic \code{hi} bounds, terminates its scan at block~1 because $\mathrm{hi}_1 < \mathrm{prefix}$, and silently drops block~2.
-Replacing the condition with \code{key.charCodeAt(120) === 0xffff} restores both the upper-bound property and strict monotonicity across all UTF-16 strings, as mechanized in \code{FateDB/SegmentBounds.lean} (\code{hiBound\_mono}).
 
 \section{Production Evaluation}
 \label{sec:eval}
@@ -457,8 +447,8 @@ Full-stack mechanized systems such as IronFleet~\cite{hawblitzel2015ironfleet}, 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\fdb{} demonstrates that a serverless graph database built on Workers, Durable Objects, R2, and the Workers Cache API can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or engineering rigor.
-Combining Z3-proved \spock{} protocol specifications, closed-loop trace conformance, and zero-\code{sorry} Lean~4 algorithmic proofs paid immediate practical dividends, exposing 29 real concurrency, crash, authorization, and data-structure bugs before production exposure.
+\fdb{} demonstrates that a serverless graph database built on Workers, Durable Objects, R2, and the Workers Cache API can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or formal rigor.
+Pairing the implementation with inductively proved \spock{}/Z3 protocol specifications, runtime trace conformance, and zero-\code{sorry} Lean~4 algorithmic theorems provides durable, machine-checked guarantees over write idempotency, elastic growth, immutable segment indexing, compaction, causal reads, projections, and access control.
 
 \begin{thebibliography}{99}
 \bibitem{bronson2013tao}
