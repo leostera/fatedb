@@ -21,6 +21,7 @@ describe("fatedb.leostera.dev", () => {
     expect(llmsTxt).toContain("SCHEMA");
     expect(llmsTxt).toContain("/setup.md");
 
+    expect(existsSync(new URL("../public/paper.pdf", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../public/screens/schema.png", import.meta.url))).toBe(true);
     for (const agent of AGENTS) {
       expect(existsSync(new URL(`../public/logos/${agent}.svg`, import.meta.url))).toBe(true);
@@ -45,6 +46,7 @@ describe("fatedb.leostera.dev", () => {
     expect(html).toContain("agent memory system, media catalog, or code analysis tool");
     expect(html).toContain("Onboard your agent to fatedb");
     expect(html).not.toContain('href="/setup.md"');
+    expect(html).toContain('href="/paper.pdf"');
     expect(html).toContain('href="/llms.txt"');
     expect(ONBOARD_PROMPT).toContain("/setup.md");
     expect(html).toContain(esc(ONBOARD_PROMPT));
