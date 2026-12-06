@@ -110,7 +110,7 @@ Conventional graph databases assume long-lived stateful servers with large resid
 For serverless and agentic workloads---characterized by bursty concurrency, thousands of small or idle graphs alongside a few large hot graphs, and latency-sensitive global edge reads---always-on clusters force an uncomfortable tradeoff between idle cost, operational burden, and consistency.
 
 \fdb{} explores a different point in the design space: a self-hosted, single-command-deployable graph database built natively on Cloudflare Workers, SQLite Durable Objects (DOs), R2 object storage, and the Workers Cache API (\code{caches.default}).
-A deployed \fdb{} instance starts in 1\,ms, costs \$0 when idle, and scales horizontally without manual sharding: write throughput grows automatically by adding partition eras via Jump Consistent Hashing, while read and index capacity grows by splitting index shards along a binary tree of field-bucket prefixes.
+A deployed \fdb{} instance starts in 1\,ms, costs \$0 when idle, and scales horizontally without manual sharding: write throughput grows automatically by adding partition eras via Jump Consistent Hashing~\cite{lamping2014jump}, while read and index capacity grows by splitting index shards along a binary tree of field-bucket prefixes.
 
 Decoupling writes (Durable Object SQLite WALs), indexing (asynchronous shard flushes into immutable R2 segments), caching (per-isolate LRU and data-center-local Workers Cache API), and downstream projections introduces classic distributed-systems hazards: stale caches regressing read tokens, crash-reused immutable R2 keys, partial compaction resurrecting retracted facts, alarm races stranding background loops, and growth-era boundary leaks.
 Rather than relying solely on unit tests, we engineered \fdb{} alongside a layered formal verification suite combining Z3-proved \spock{} state machines, closed-loop runtime trace conformance, and kernel-checked Lean~4 proofs.
@@ -398,32 +398,167 @@ We highlight four intentional current boundaries of \fdb{}:
   \item \textbf{Specification-to-Code Gap:} While 73 \spock{} specs are proved inductively in Z3, 5 pure algorithms are proved in Lean~4, and \code{vitest-spock} checks runtime traces against every spec, TypeScript execution is not mechanically extracted from Lean or \spock{}; continuous trace conformance and PBT bridge the two.
 \end{enumerate}
 
+\section{Related Work}
+\label{sec:related}
+
+\fdb{} sits at the intersection of four lines of database and distributed-systems research: fact/triple graph engines, distributed property-graph systems, cloud-native disaggregated storage with causal session guarantees, and mechanized verification of storage engines.
+
+\paragraph{Fact Stores, Triple Indexes, and Datalog Engines.}
+\fdb{}'s immutable fact log, schema-optional EAV data model, and Datalog query surface draw directly from Datomic~\cite{datomic}, which pioneered decoupling a write transactor from read peers over immutable storage segments.
+Whereas Datomic serializes writes through a single transactor and relies on long-lived JVM peers holding warm in-memory segment caches, \fdb{} shards writes horizontally across dynamically growing Durable Object partitions (via Jump Consistent Hashing~\cite{lamping2014jump}) and executes reads inside stateless edge Workers backed by R2 and the Workers Cache API, achieving 1\,ms cold starts and \$0 idle cost.
+Our dual-order EAV/AVE segment layout adapts multi-order triple indexing from RDF-3X~\cite{neumann2008rdf3x} and Hexastore~\cite{weiss2008hexastore} to cloud object storage, storing two compact orders plus Bloom filters and truncated block bounds to minimize ranged R2 reads.
+Unlike full recursive Datalog engines such as Souffl\'e~\cite{jordan2016souffle} or worst-case-optimal in-memory evaluators like Datafox~\cite{datafox} (grounded in classical Datalog theory~\cite{ceri1989datalog}), \fdb{} focuses on sub-10\,ms interactive conjunctive queries over disaggregated object storage.
+
+\paragraph{Property-Graph and Distributed Graph Databases.}
+Mainstream property-graph databases such as Neo4j (Cypher~\cite{francis2018cypher}) and systems implementing the ISO GQL standard~\cite{deutsch2022gql} optimize for pointer-chasing index-free adjacency on resident stateful servers, while embedded columnar graph engines such as K\`uzu~\cite{feng2023kuzu} target single-node analytical workloads with factorized joins.
+At web scale, Facebook's TAO~\cite{bronson2013tao} demonstrated that read-heavy social graphs can achieve low latency and high throughput via multi-tier geographic caching with best-effort read-after-write semantics, and ByteGraph~\cite{li2022bytegraph} separated graph compute from log-structured distributed storage inside a large managed cluster.
+\fdb{} brings a similar compute-storage separation to a self-hosted serverless runtime on commodity Cloudflare primitives, replacing always-on cache fleets with per-isolate LRUs + Workers Cache API and upgrading best-effort caching to explicit causal \code{ReadToken}s.
+
+\paragraph{Cloud-Native Disaggregated Storage and Causal Consistency.}
+\fdb{}'s tiered L0$\to$L1 immutable segments and background compaction follow LSM-tree design principles~\cite{oneil1996lsm} adapted to high-latency immutable object storage, echoing the compute-storage disaggregation of Snowflake~\cite{dageville2016snowflake} and Amazon Aurora~\cite{verbitski2017aurora} while eliminating dedicated cluster provisioning.
+On the consistency axis, \fdb{}'s \code{ReadToken} mechanism implements classic read-your-writes and monotonic-reads session guarantees~\cite{terry1994session} (and causal dependency tracking as in COPS~\cite{lloyd2011cops}) using Hybrid Logical Clocks~\cite{kulkarni2014hlc} so that stateless Workers can merge cached R2 manifests with bounded partition tails without contacting a central read coordinator.
+
+\paragraph{Formal Verification and Simulation of Storage Systems.}
+Using lightweight state-machine specifications and model checking to catch concurrency bugs in cloud storage follows the industrial precedent set by TLA+ at Amazon Web Services~\cite{newcombe2015aws}, while our closed-loop trace checking and fault-injection methodology shares goals with FoundationDB's deterministic simulation testing~\cite{zhou2021fdb}.
+Full-stack mechanized systems such as IronFleet~\cite{hawblitzel2015ironfleet}, Verdi~\cite{wilcox2015verdi}, and FSCQ~\cite{chen2015fscq} prove end-to-end refinement down to extracted executable code at substantial proof-engineering cost.
+\fdb{} adopts a pragmatic middle ground tailored to a fast-evolving TypeScript serverless runtime: Z3-proved \spock{} state machines~\cite{spock} coupled with runtime \code{vitest-spock} trace conformance for distributed protocols, zero-\code{sorry} Lean~4~\cite{moura2021lean4} proofs for delicate pure storage/query algorithms, and \code{durability}~\cite{durability} to encapsulate Durable Object alarm and migration primitives.
+
 \section{Conclusion}
 \label{sec:conclusion}
 
-\fdb{} demonstrates that a serverless graph database built on Workers, SQLite Durable Objects, R2, and edge caching can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or engineering rigor.
+\fdb{} demonstrates that a serverless graph database built on Workers, SQLite Durable Objects, R2, and the Workers Cache API can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or engineering rigor.
 Combining Z3-proved \spock{} protocol specifications, closed-loop trace conformance, and zero-\code{sorry} Lean~4 algorithmic proofs paid immediate practical dividends, exposing 29 real concurrency, crash, authorization, and data-structure bugs before production exposure.
 
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
+\bibitem{bronson2013tao}
+N.~Bronson, Z.~Amsden, G.~Cabrera, P.~Chakka, P.~Dimov, H.~Ding, J.~Ferris, A.~Giardullo, S.~Kulkarni, H.~Li, M.~Marchukov, D.~Petrov, L.~Puzar, Y.~J.~Song, and V.~Venkataramani.
+\newblock TAO: Facebook's distributed data store for the social graph.
+\newblock In \emph{USENIX ATC}, pages 49--60, 2013.
+
+\bibitem{ceri1989datalog}
+S.~Ceri, G.~Gottlob, and L.~Tanca.
+\newblock What you always wanted to know about Datalog (and never dared to ask).
+\newblock \emph{IEEE Transactions on Knowledge and Data Engineering}, 1(1):146--166, 1989.
+
+\bibitem{chen2015fscq}
+H.~Chen, D.~Ziegler, T.~Chajed, A.~Chlipala, M.~F.~Kaashoek, and N.~Zeldovich.
+\newblock Using Crash Hoare Logic for certifying the FSCQ file system.
+\newblock In \emph{SOSP}, pages 18--37, 2015.
+
+\bibitem{dageville2016snowflake}
+B.~Dageville, T.~Cruanes, M.~Zukowski, V.~Antonov, A.~Avanes, J.~Bock, J.~Claybaugh, D.~Engovatov, M.~Hentschel, J.~Huang, A.~W.~Lee, A.~Motivala, A.~Q.~Munir, S.~Pelley, P.~Povinec, G.~Rahn, S.~Triantafyllis, and P.~Unterbrunner.
+\newblock The Snowflake elastic data warehouse.
+\newblock In \emph{SIGMOD}, pages 215--226, 2016.
+
+\bibitem{deutsch2022gql}
+A.~Deutsch, N.~Francis, A.~Green, K.~Hare, B.~Li, L.~Libkin, T.~Lindaaker, V.~Marsault, W.~Martens, J.~Michels, F.~Murlak, S.~Plantikow, P.~Selmer, O.~van~Rest, H.~Voigt, D.~Vrgo\v{c}, M.~Wu, and F.~Zemke.
+\newblock Graph pattern matching in GQL and SQL/PGQ.
+\newblock In \emph{SIGMOD}, pages 2246--2258, 2022.
+
+\bibitem{feng2023kuzu}
+X.~Feng, G.~Jin, Z.~Chen, C.~Liu, and S.~Saliho\u{g}lu.
+\newblock K\`uzu graph database management system.
+\newblock In \emph{CIDR}, 2023.
+
+\bibitem{francis2018cypher}
+N.~Francis, A.~Green, P.~Guagliardo, L.~Libkin, T.~Lindaaker, V.~Marsault, S.~Plantikow, M.~Rydberg, P.~Selmer, and A.~Taylor.
+\newblock Cypher: An evolving query language for property graphs.
+\newblock In \emph{SIGMOD}, pages 1433--1445, 2018.
+
+\bibitem{hawblitzel2015ironfleet}
+C.~Hawblitzel, J.~Howell, M.~Kapritsos, J.~R.~Lorch, B.~Parno, M.~L.~Roberts, S.~Setty, and B.~Zill.
+\newblock IronFleet: Proving practical distributed systems correct.
+\newblock In \emph{SOSP}, pages 1--17, 2015.
+
+\bibitem{datomic}
+R.~Hickey.
+\newblock Datomic: The database as a value.
+\newblock Cognitect technical architecture documentation, 2012.
+
+\bibitem{jordan2016souffle}
+H.~Jordan, B.~Scholz, and P.~Suboti\'c.
+\newblock Souffl\'e: On synthesis of program analyzers.
+\newblock In \emph{CAV}, pages 422--430, 2016.
+
+\bibitem{kulkarni2014hlc}
+S.~S.~Kulkarni, M.~Demirbas, D.~Madappa, B.~Avva, and M.~Leone.
+\newblock Logical physical clocks.
+\newblock In \emph{OPODIS}, pages 17--32, 2014.
+
 \bibitem{lamping2014jump}
 J.~Lamping and E.~Veach.
 \newblock A fast, minimal memory, consistent hash algorithm.
 \newblock \emph{arXiv:1406.2294}, 2014.
 
-\bibitem{kulkarni2014hlc}
-S.~S.~Kulkarni, M.~Demirbas, D.~Madappa, B.~Avva, and M.~Leone.
-\newblock Logical physical clocks.
-\newblock In \emph{OPODIS}, 2014.
+\bibitem{li2022bytegraph}
+C.~Li, H.~Chen, S.~Zhang, S.~Hu, C.~Liao, D.~Li, J.~Wang, C.~Li, C.~Chen, and Y.~Luo.
+\newblock ByteGraph: A high-performance distributed graph database in ByteDance.
+\newblock \emph{PVLDB}, 15(12):3306--3318, 2022.
+
+\bibitem{lloyd2011cops}
+W.~Lloyd, M.~J.~Freedman, M.~Kaminsky, and D.~G.~Andersen.
+\newblock Don't settle for eventual: Scalable causal consistency for wide-area storage with COPS.
+\newblock In \emph{SOSP}, pages 401--416, 2011.
+
+\bibitem{moura2021lean4}
+L.~de~Moura and S.~Ullrich.
+\newblock The Lean~4 theorem prover and programming language.
+\newblock In \emph{CADE}, pages 625--635, 2021.
+
+\bibitem{neumann2008rdf3x}
+T.~Neumann and G.~Weikum.
+\newblock RDF-3X: A RISC-style engine for RDF.
+\newblock \emph{PVLDB}, 1(1):647--659, 2008.
+
+\bibitem{newcombe2015aws}
+C.~Newcombe, T.~Rath, F.~Zhang, B.~Munteanu, M.~Brooker, and M.~Deardeuff.
+\newblock How Amazon Web Services uses formal methods.
+\newblock \emph{Communications of the ACM}, 58(4):66--73, 2015.
+
+\bibitem{oneil1996lsm}
+P.~O'Neil, E.~Cheng, D.~Gawlick, and E.~O'Neil.
+\newblock The log-structured merge-tree (LSM-tree).
+\newblock \emph{Acta Informatica}, 33(4):351--385, 1996.
+
+\bibitem{datafox}
+L.~Ostera.
+\newblock Datafox: Adaptive dense Datalog evaluation with mechanized Lean~4 proofs.
+\newblock \url{https://github.com/leostera/datafox}, 2026.
 
 \bibitem{spock}
 L.~Ostera.
 \newblock Spock: Lightweight temporal model checking and Z3 inductive proofs for distributed protocols.
 \newblock \url{https://github.com/leostera/spock}, 2026.
 
+\bibitem{terry1994session}
+D.~B.~Terry, A.~J.~Demers, K.~Petersen, M.~J.~Spreitzer, M.~M.~Theimer, and B.~B.~Welch.
+\newblock Session guarantees for weakly consistent replicated data.
+\newblock In \emph{PDIS}, pages 140--149, 1994.
+
 \bibitem{durability}
 A.~Venceslau.
 \newblock Durability: Alarm scheduling and schema migrations for Cloudflare Durable Objects.
 \newblock \url{https://github.com/avenceslau/durability}, 2026.
+
+\bibitem{verbitski2017aurora}
+A.~Verbitski, A.~Gupta, D.~Saha, M.~Brahmadesam, K.~Gupta, R.~Mittal, S.~Krishnamurthy, S.~Maurice, T.~Kharatishvili, and X.~Bao.
+\newblock Amazon Aurora: Design considerations for high throughput cloud-native relational databases.
+\newblock In \emph{SIGMOD}, pages 1041--1052, 2017.
+
+\bibitem{weiss2008hexastore}
+C.~Weiss, P.~Karras, and A.~Bernstein.
+\newblock Hexastore: Sextuple indexing for Semantic Web data management.
+\newblock \emph{PVLDB}, 1(1):1008--1019, 2008.
+
+\bibitem{wilcox2015verdi}
+J.~R.~Wilcox, D.~Woos, P.~Panchekha, Z.~Tatlock, X.~Wang, M.~D.~Ernst, and T.~Anderson.
+\newblock Verdi: A framework for implementing and formally verifying distributed systems.
+\newblock In \emph{PLDI}, pages 357--368, 2015.
+
+\bibitem{zhou2021fdb}
+J.~Zhou, M.~Xu, A.~Shraer, B.~Namasiwayam, A.~Miller, E.~Tschannen, S.~Atherton, A.~J.~Beamon, R.~Sears, J.~Leach, D.~Rosenthal, X.~Dong, W.~Wilson, B.~Collins, D.~Scherer, A.~Grieser, Y.~Liu, A.~Moore, B.~Muppana, X.~Su, and V.~Yadav.
+\newblock FoundationDB: A distributed unbundled transactional key value store.
+\newblock In \emph{SIGMOD}, pages 2653--2666, 2021.
 \end{thebibliography}
 
 \end{document}
