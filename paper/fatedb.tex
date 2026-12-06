@@ -93,7 +93,7 @@
 \begin{abstract}
 \noindent
 Modern applications and autonomous agents increasingly represent application state, knowledge graphs, and world models as evolving graphs of typed facts, yet operating a dedicated graph database imposes always-on cluster costs, rigid upfront migrations, and cross-region read latency.
-We present \fdb{}, a serverless graph database deployed as a single Cloudflare Worker backed by SQLite Durable Objects, R2 object storage, and the Workers Cache API.
+We present \fdb{}, a serverless graph database deployed as a single Cloudflare Worker backed by Durable Objects, R2 object storage, and the Workers Cache API.
 \fdb{} stores immutable, last-write-wins (LWW) fact tuples stamped with Hybrid Logical Clock (HLC) epochs and decouples horizontally growing write partitions (routed by Jump Consistent Hashing) from asynchronously flushed, immutable dual EAV/AVE index segments in R2.
 Stateless edge Workers evaluate conjunctive Datalog queries directly against cached R2 segments merged with bounded session write tails, providing causal read-your-writes and consistent multi-query snapshots via lightweight \code{ReadToken}s without routing reads through a central coordinator.
 On top of the storage engine, \fdb{} provides zero-cost live schema observation, reactive projections into downstream Workers, Queues, and R2 datasets, an Access-protected web Console, and a sandboxed code-first Model Context Protocol (MCP) interface.
@@ -109,7 +109,7 @@ Graph workloads appear across product databases, collaborative apps, entity reso
 Existing graph systems occupy well-studied points in the design space: resident property-graph engines such as Neo4j~\cite{francis2018cypher} and embedded columnar engines such as K\`uzu~\cite{feng2023kuzu} optimize pointer-chasing and factorized joins on dedicated nodes; distributed social-graph caches such as TAO~\cite{bronson2013tao} and cluster-scale engines such as ByteGraph~\cite{li2022bytegraph} decouple compute from storage across managed fleets; and immutable fact databases such as Datomic~\cite{datomic} separate a write transactor from peer readers over immutable segments.
 Yet for serverless and agentic workloads---characterized by bursty concurrency, thousands of small or idle graphs alongside a few hot graphs, and latency-sensitive global edge reads---always-on clusters or resident peer JVMs still force an uncomfortable tradeoff between idle cost, horizontal write elasticity, and causal consistency.
 
-\fdb{} explores a serverless point in this design space (Table~\ref{tab:designspace}): a self-hosted, single-command-deployable graph database built natively on Cloudflare Workers, SQLite Durable Objects (DOs), R2 object storage, and the Workers Cache API (\code{caches.default}).
+\fdb{} explores a serverless point in this design space (Table~\ref{tab:designspace}): a self-hosted, single-command-deployable graph database built natively on Cloudflare Workers, Durable Objects (DOs), R2 object storage, and the Workers Cache API (\code{caches.default}).
 A deployed \fdb{} instance starts in 1\,ms, costs \$0 when idle, and scales horizontally without manual sharding: write throughput grows automatically by adding partition eras via Jump Consistent Hashing~\cite{lamping2014jump}, while read and index capacity grows by splitting index shards along a binary tree of field-bucket prefixes.
 
 \begin{table}[t]
@@ -175,7 +175,7 @@ Declared schemas document the graph and power Console fit diagnostics without ev
 \section{System Architecture}
 \label{sec:arch}
 
-A \fdb{} deployment is a single Cloudflare Worker exporting five SQLite Durable Object classes and sharing one R2 bucket (\code{INDEX}) plus the Workers Cache API (Figure~\ref{fig:arch}).
+A \fdb{} deployment is a single Cloudflare Worker exporting five Durable Object classes and sharing one R2 bucket (\code{INDEX}) plus the Workers Cache API (Figure~\ref{fig:arch}).
 
 \begin{figure}[t]
 \centering
@@ -385,7 +385,7 @@ Replacing the condition with \code{key.charCodeAt(120) === 0xffff} restores both
 \section{Production Evaluation}
 \label{sec:eval}
 
-We evaluate \fdb{} on live Cloudflare production infrastructure (Workers, SQLite Durable Objects, R2, and Cache API) using reproducible benchmark corpora archived in \code{benchmarks/results/}.
+We evaluate \fdb{} on live Cloudflare production infrastructure (Workers, Durable Objects, R2, and the Workers Cache API) using reproducible benchmark corpora archived in \code{benchmarks/results/}.
 
 \paragraph{Deployment and Idle Economics.}
 Deploying \fdb{} v0.10.0 on a real instance (\code{onepiece.leostera.dev}) builds in \textbf{106\,ms}, uploads in \textbf{5.78\,s}, binds triggers in \textbf{3.59\,s}, exhibits \textbf{1\,ms} Worker startup time, and incurs \textbf{\$0} compute cost at idle because Durable Objects hibernate and R2 charges only for stored bytes and active operations.
@@ -457,7 +457,7 @@ Full-stack mechanized systems such as IronFleet~\cite{hawblitzel2015ironfleet}, 
 \section{Conclusion}
 \label{sec:conclusion}
 
-\fdb{} demonstrates that a serverless graph database built on Workers, SQLite Durable Objects, R2, and the Workers Cache API can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or engineering rigor.
+\fdb{} demonstrates that a serverless graph database built on Workers, Durable Objects, R2, and the Workers Cache API can simultaneously deliver 1\,ms cold start, \$0 idle cost, flat 6--7\,ms read p50 up to 8,000\,q/s, and nearly 100k\,writes/s without sacrificing causal consistency or engineering rigor.
 Combining Z3-proved \spock{} protocol specifications, closed-loop trace conformance, and zero-\code{sorry} Lean~4 algorithmic proofs paid immediate practical dividends, exposing 29 real concurrency, crash, authorization, and data-structure bugs before production exposure.
 
 \begin{thebibliography}{99}
