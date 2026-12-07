@@ -113,14 +113,19 @@ export async function handleConsoleApi(
   const client = config.clientId;
   if (path === "/api/instance") {
     if (method !== "GET") return problem(405, "GET only");
+    const hostname = config.mode === "local-dev" ? url.host : config.hostname;
+    const access = config.mode === "access"
+      ? { teamDomain: config.teamDomain, aud: config.aud }
+      : { teamDomain: "local-dev", aud: "local-dev" };
     return respond(async () => ({
-      name: config.name, version: VERSION, hostname: config.hostname, bucket: config.bucket, clientId: client, viewer, grants: grantsOf(env),
-      access: { teamDomain: config.teamDomain, aud: config.aud }, locationHint: env.LOCATION_HINT ?? null,
+      name: config.name, version: VERSION, hostname, bucket: config.bucket, clientId: client, viewer, grants: grantsOf(env),
+      access, locationHint: env.LOCATION_HINT ?? null,
     }));
   }
   if (path === "/api/agents") {
     if (method !== "GET") return problem(405, "GET only");
-    return respond(async () => ({ endpoint: `https://${config.hostname}/mcp`, clientId: client, tool: { name: EXECUTE.name, title: EXECUTE.title }, types: API_TYPES, example: EXAMPLE }));
+    const endpoint = config.mode === "access" ? `https://${config.hostname}/mcp` : `${url.origin}/mcp`;
+    return respond(async () => ({ endpoint, clientId: client, tool: { name: EXECUTE.name, title: EXECUTE.title }, types: API_TYPES, example: EXAMPLE }));
   }
   if (path === "/api/graphs") {
     if (method !== "GET") return problem(405, "GET only");

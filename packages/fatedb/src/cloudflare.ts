@@ -128,6 +128,10 @@ type InstanceBinding =
   | { type: "text"; value: string }
   | { type: "json"; value: JsonValue };
 
+type ConsoleBindingValue =
+  | { mode?: "access"; hostname: string; teamDomain: string; aud: string; clientId: string; name: string; bucket: string }
+  | { mode: "local-dev"; hostname: string; clientId: string; name: string; bucket: string };
+
 /** An instance's Worker, as `cf` and the Vite plugin take it (the plugin takes a path as the entrypoint). */
 export type InstanceWorker<E extends Entrypoint = Entrypoint> = {
   name: string;
@@ -154,7 +158,7 @@ export type InstanceWorker<E extends Entrypoint = Entrypoint> = {
     INITIAL_PARTITIONS?: { type: "text"; value: string };
     ANALYTICS?: AnalyticsEngineDatasetBinding;
     TELEMETRY_MODE?: { type: "text"; value: string };
-    CONSOLE?: { type: "json"; value: { hostname: string; teamDomain: string; aud: string; clientId: string; name: string; bucket: string } };
+    CONSOLE?: { type: "json"; value: ConsoleBindingValue };
     PROJECTIONS_CONFIG?: { type: "json"; value: JsonValue };
   } & Record<string, InstanceBinding>;
   exports: { FatePartitionDO: SqliteClass; FateIndexShardDO: SqliteClass; FateGraphControlDO: SqliteClass; FateProjectionDO: SqliteClass; FateTelemetryDO: SqliteClass };

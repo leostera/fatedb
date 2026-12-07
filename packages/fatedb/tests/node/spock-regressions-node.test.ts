@@ -53,6 +53,7 @@ describe("spock campaign regressions (node)", () => {
     const teamDomain = `race-${Date.now()}.cloudflareaccess.com`;
     const aud = "a".repeat(64);
     const config: ConsoleConfig = {
+      mode: "access",
       hostname: "db.example.com",
       teamDomain,
       aud,

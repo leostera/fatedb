@@ -124,8 +124,12 @@ describe("PBT Round 7: HTTP routes, body limits, Access/CSRF & Cloudflare config
         const cfg = consoleConfig(raw);
         if (cfg !== null) {
           expect(typeof cfg.hostname).toBe("string");
-          expect(typeof cfg.teamDomain).toBe("string");
-          expect(cfg.aud.length).toBe(64);
+          if (cfg.mode === "access") {
+            expect(typeof cfg.teamDomain).toBe("string");
+            expect(cfg.aud.length).toBe(64);
+          } else {
+            expect(cfg.mode).toBe("local-dev");
+          }
         }
       }),
       { numRuns: 400 },

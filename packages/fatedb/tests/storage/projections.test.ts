@@ -331,7 +331,7 @@ describe("projections (storage & built-in R2 exporter)", () => {
       },
     };
     const cfg = (clientId: string) => ({
-      hostname: "db.test", teamDomain: "team.cloudflareaccess.com", aud: "0".repeat(64), clientId, name: "test", bucket: "test-index",
+      mode: "access" as const, hostname: "db.test", teamDomain: "team.cloudflareaccess.com", aud: "0".repeat(64), clientId, name: "test", bucket: "test-index",
     });
     const viewer = { kind: "person" as const, email: "ops@example.com" };
 

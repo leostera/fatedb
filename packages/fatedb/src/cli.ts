@@ -90,11 +90,11 @@ export default defineConfig({
 });
 `,
 
-    "vite.config.ts": `import { cloudflare } from "@cloudflare/vite-plugin";
+    "vite.config.ts": `import { fatedbVite } from "fatedb/vite";
 import { defineConfig } from "vite";
 
-// cf dev and cf build run through Vite.
-export default defineConfig({ plugins: [cloudflare()] });
+// cf dev starts the instance with a local Control Plane + /mcp; cf build ships the production config only.
+export default defineConfig({ plugins: [fatedbVite()] });
 `,
 
     "tsconfig.json": `${JSON.stringify({
@@ -164,8 +164,8 @@ denied). Export \`localDb\` from the app's \`vite.config.ts\` and share it with 
 
 \`\`\`ts
 // vite.config.ts
-import { cloudflare } from "@cloudflare/vite-plugin";
 import { devInstance } from "fatedb/cloudflare";
+import { fatedbVite } from "fatedb/vite";
 import { defineConfig } from "vite";
 
 export const localDb = devInstance({
@@ -174,9 +174,11 @@ export const localDb = devInstance({
 });
 
 export default defineConfig({
-  plugins: [cloudflare({ auxiliaryWorkers: [localDb] })],
+  plugins: [fatedbVite(localDb)],
 });
 \`\`\`
+
+\`cf dev\` starts your app alongside a local FateDB instance, its Control Plane UI, and \`/mcp\`.
 
 \`\`\`ts
 // vitest.config.ts

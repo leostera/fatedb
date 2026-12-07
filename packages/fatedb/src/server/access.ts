@@ -3,8 +3,10 @@
 // misconfigured Access application exposes nothing. Who may sign in is Access's policy: the
 // instance only checks the token is from the application it was configured with, and current.
 
-/** The console's settings, as `fatedb({ console })` binds them in CONSOLE, with the instance's Worker and bucket names. */
-export type ConsoleConfig = Readonly<{ hostname: string; teamDomain: string; aud: string; clientId: string; name: string; bucket: string }>;
+/** The console's settings, as `fatedb({ console })` or `devInstance(...)` binds them in CONSOLE. */
+export type ConsoleConfig =
+  | Readonly<{ mode: "access"; hostname: string; teamDomain: string; aud: string; clientId: string; name: string; bucket: string }>
+  | Readonly<{ mode: "local-dev"; hostname: string; clientId: string; name: string; bucket: string }>;
 
 /** Who signed in: a person, or an Access service token. */
 export type Viewer = Readonly<{ kind: "person"; email: string }> | Readonly<{ kind: "service"; clientId: string }>;
@@ -16,6 +18,10 @@ export const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.
 const CLOCK_SKEW_S = 30;
 const KEYS_TTL_MS = 5 * 60_000;
 
+export function isLoopbackHostname(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]" || hostname === "::1";
+}
+
 /** The CONSOLE binding, or null when the instance has no console. A malformed one is also null: nothing is served. */
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -23,10 +29,18 @@ function isObjectRecord(value: unknown): value is Record<string, unknown> {
 
 export function consoleConfig(input: unknown): ConsoleConfig | null {
   if (!isObjectRecord(input)) return null;
-  const { hostname, teamDomain, aud, clientId, name, bucket } = input;
+  const { mode, hostname, teamDomain, aud, clientId, name, bucket } = input;
+  if (mode === "local-dev") {
+    const devHost = hostname === undefined ? "localhost" : hostname;
+    if (typeof devHost !== "string" || !isLoopbackHostname(devHost) || typeof clientId !== "string" || typeof name !== "string" || typeof bucket !== "string") {
+      return null;
+    }
+    return { mode: "local-dev", hostname: devHost, clientId, name, bucket };
+  }
+  if (mode !== undefined && mode !== "access") return null;
   if (typeof hostname !== "string" || !HOSTNAME.test(hostname) || typeof teamDomain !== "string" || !TEAM_DOMAIN.test(teamDomain)
     || typeof aud !== "string" || !AUD.test(aud) || typeof clientId !== "string" || typeof name !== "string" || typeof bucket !== "string") return null;
-  return { hostname, teamDomain, aud, clientId, name, bucket };
+  return { mode: "access", hostname, teamDomain, aud, clientId, name, bucket };
 }
 
 type Jwk = JsonWebKey & { kid?: string };
@@ -75,6 +89,12 @@ function json(part: string): Record<string, unknown> | null {
 
 /** The verified viewer of `request`, or why it is refused. `fetcher` reaches the team's keys. */
 export async function authenticate(request: Request, config: ConsoleConfig, fetcher: typeof fetch = fetch): Promise<Viewer | Refusal> {
+  if (config.mode === "local-dev") {
+    if (!isLoopbackHostname(new URL(request.url).hostname)) {
+      return { status: 403, reason: "Local dev console is restricted to loopback hosts" };
+    }
+    return { kind: "person", email: "local@dev" };
+  }
   const token = request.headers.get("cf-access-jwt-assertion")?.trim();
   if (!token) return { status: 401, reason: "Sign in through Cloudflare Access first" };
   const parts = token.split(".");

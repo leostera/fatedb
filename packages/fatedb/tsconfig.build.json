@@ -21,5 +21,5 @@
     "verbatimModuleSyntax": true,
     "noEmitOnError": true
   },
-  "include": ["src/index.ts", "src/server/index.ts", "src/cloudflare.ts", "src/vitest.ts", "src/bin.ts", ".cloudflare/types/**/*.d.ts"]
+  "include": ["src/index.ts", "src/server/index.ts", "src/cloudflare.ts", "src/vite.ts", "src/vitest.ts", "src/bin.ts", ".cloudflare/types/**/*.d.ts"]
 }

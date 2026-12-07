@@ -1,0 +1,8 @@
+% `packages/fatedb/src/vite.ts` stays usable in Node without `cloudflare:workers`.
+%
+% Users import `fatedb/vite` inside `vite.config.ts` in Node.
+% Any module transitively imported at runtime from `vite.ts` must not runtime-import `cloudflare:workers`.
+
+reaches_runtime("packages/fatedb/src/vite.ts", File),
+ts:import_kind(File, _, "cloudflare:workers", value),
+ts:import(File, _, "cloudflare:workers", _, Line)

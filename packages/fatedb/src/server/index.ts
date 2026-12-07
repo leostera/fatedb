@@ -21,7 +21,7 @@ import type { StorageEnv } from "../storage/environment.js";
 import { handleGraphRequest, jsonResponse, queryInProcess, queryManyInProcess } from "../storage/http.js";
 import { GraphError } from "../storage/operations.js";
 import { COMPATIBILITY_DATE, VERSION } from "../version.js";
-import { authenticate, consoleConfig, isCrossSiteWrite, isRefusal } from "./access.js";
+import { authenticate, consoleConfig, isCrossSiteWrite, isLoopbackHostname, isRefusal } from "./access.js";
 import { describeEntity, graphDetail, listGraphs, observedSchema, runQuery } from "./admin.js";
 import { authorizeGraph, GraphAuthorizationError, parseIdentity, staticAuthorizer, type ClientIdentity, type GraphPermission } from "./authorization.js";
 import type { RunResult } from "./mcp.js";
@@ -333,7 +333,11 @@ export default class FateDBService extends WorkerEntrypoint<ServiceEnv> {
       return (await loadMcp()).handleMcp(request, this.env, this.ctx, (code) => this.#run(clientId, code), VERSION);
     }
     const config = consoleConfig(this.env.CONSOLE);
-    if (config === null || url.hostname !== config.hostname) return plain("Not found", 404);
+    if (config === null) return plain("Not found", 404);
+    const hostAllowed = config.mode === "local-dev"
+      ? isLoopbackHostname(url.hostname)
+      : url.hostname === config.hostname;
+    if (!hostAllowed) return plain("Not found", 404);
     const viewer = await authenticate(request, config);
     if (isRefusal(viewer)) return plain(viewer.reason, viewer.status);
     if (isCrossSiteWrite(request)) return plain("Cross-site writes are refused", 403);

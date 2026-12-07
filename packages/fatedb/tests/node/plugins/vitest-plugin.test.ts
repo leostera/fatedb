@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, expect, test } from "vitest";
-import { COMPATIBILITY_DATE, devInstance } from "../../src/cloudflare.js";
-import { fatedbTest, fatedbWorker } from "../../src/vitest.js";
+import { COMPATIBILITY_DATE, devInstance } from "../../../src/cloudflare.js";
+import { fatedbTest, fatedbWorker } from "../../../src/vitest.js";
 
 describe("fatedb/vitest", () => {
   test("fatedbWorker builds a self-contained Miniflare auxiliary worker with all five Fate*DO SQLite classes", () => {

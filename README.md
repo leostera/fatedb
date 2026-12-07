@@ -112,7 +112,7 @@ Add a `console` block to your instance's `cloudflare.config.ts` behind Cloudflar
 
 ## Examples and documentation
 
-- **Package & full API reference:** [`fatedb`](packages/fatedb/README.md) — values, schemas, grants, local dev with `devInstance`, Vitest plugin (`fatedb/vitest`), HTTP client, and portable Datalog parsers.
+- **Package & full API reference:** [`fatedb`](packages/fatedb/README.md) — values, schemas, grants, local `cf dev` Control Plane + `/mcp` (`fatedb/vite`), Vitest plugin (`fatedb/vitest`), HTTP client, and portable Datalog parsers.
 - **Quickstart app:** [`examples/quickstart`](examples/quickstart/) — minimal Worker writing and querying a graph over RPC.
 - **Shared TODO app:** [`examples/shared-todo`](examples/shared-todo/) — multi-user app with atomic moves, read tokens across requests, and live updates.
 - **Design docs:** [`docs/rfds/`](docs/rfds/) — architecture and protocol decisions.

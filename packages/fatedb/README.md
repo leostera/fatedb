@@ -83,12 +83,12 @@ Each variable of a row holds the value of the fact that first binds it, and an e
 
 ## Local development and testing with Vitest
 
-`bun run dev` in the instance's project runs it on its own. An app's own `cf dev` session should run the instance too, so that the binding's props reach it: a call from another dev session arrives without them, and is denied. Export the `devInstance(...)` from `vite.config.ts` and share it with `vitest.config.ts`:
+`bun run dev` in the instance's project runs it on its own, with the Control Plane and `/mcp` served directly on Vite's local port. An app's own `cf dev` session should run the instance too, so that its binding's props reach it (a call from another dev session arrives without them, and is denied). Use `fatedbVite(...)` from `fatedb/vite` in `vite.config.ts` and share `localDb` with `vitest.config.ts`:
 
 ```ts
 // vite.config.ts
-import { cloudflare } from "@cloudflare/vite-plugin";
 import { devInstance } from "fatedb/cloudflare";
+import { fatedbVite } from "fatedb/vite";
 import { defineConfig } from "vite";
 
 export const localDb = devInstance({
@@ -97,11 +97,11 @@ export const localDb = devInstance({
 });
 
 export default defineConfig({
-  plugins: [cloudflare({ auxiliaryWorkers: [localDb] })],
+  plugins: [fatedbVite(localDb)],
 });
 ```
 
-It runs only in dev: the app deploys alone, and binds to the instance its own project deploys. Local data lives in the app's `.cloudflare/state/`.
+Running `cf dev` starts your app (e.g. `http://localhost:5173/`), the local FateDB Worker, the full **FateDB Control Plane** (`http://localhost:8790/`), and **`/mcp`** (`http://localhost:8790/mcp`) with no Cloudflare Access setup needed locally. Local dev mode is restricted to loopback hosts (`localhost` / `127.0.0.1`) and never runs in `cf build` or `cf deploy`: the app deploys alone and binds to the production instance. Local data lives in the app's `.cloudflare/state/`.
 
 To test your Worker against a real local FateDB instance (real SQLite Durable Objects, R2, Datalog, and grants) in Vitest with `@cloudflare/vitest-plugin`, use `fatedbTest(...)` from `fatedb/vitest`:
 
