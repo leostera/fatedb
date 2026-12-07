@@ -26,14 +26,17 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import {
+  devBootstrapSpecOf,
   devInstance,
+  toJsonValue,
   type DevInstance,
   type DevInstanceOptions,
   type InstanceWorker,
   type JsonValue,
 } from "./cloudflare.js";
+import { resolveDevBootstrapAsync, resolveDevBootstrapSync } from "./dev/seed-loader.js";
 
-export type { DevInstance, DevInstanceOptions, GraphGrants, GraphPermission } from "./cloudflare.js";
+export type { DevGraphSeed, DevInstance, DevInstanceOptions, DevSeed, GraphGrants, GraphPermission } from "./cloudflare.js";
 
 /** Either raw local instance options or the return value of `devInstance(...)` from `fatedb/cloudflare`. */
 export type FateDBInstanceInput = DevInstanceOptions | DevInstance;
@@ -171,6 +174,12 @@ function instanceToMiniflareWorker(
   };
 }
 
+function normalizeDevInstance(input: FateDBInstanceInput): DevInstance {
+  return isDevInstance(input)
+    ? input
+    : devInstance({ ...input, flushMs: input.flushMs ?? DEFAULT_TEST_FLUSH_MS });
+}
+
 /**
  * Builds a Miniflare auxiliary worker config for a local FateDB instance, ready to pass to
  * `cloudflareTest({ miniflare: { workers: [fatedbWorker(...)] } })`.
@@ -178,11 +187,45 @@ function instanceToMiniflareWorker(
  * Accepts either plain `DevInstanceOptions` or the return value of `devInstance(...)` from
  * `fatedb/cloudflare` so `vite.config.ts` and `vitest.config.ts` can share one definition.
  */
-export function fatedbWorker(input: FateDBInstanceInput): FateDBVitestWorker {
+export function fatedbWorker(input: FateDBInstanceInput, rootDir = process.cwd()): FateDBVitestWorker {
   const bundle = resolveWorkerBundle();
-  const config = isDevInstance(input)
-    ? input.config
-    : devInstance({ ...input, flushMs: input.flushMs ?? DEFAULT_TEST_FLUSH_MS }).config;
+  const instance = normalizeDevInstance(input);
+  const spec = devBootstrapSpecOf(instance);
+  if (spec === undefined) {
+    return instanceToMiniflareWorker(instance.config, bundle);
+  }
+  const bootstrap = resolveDevBootstrapSync(spec, rootDir);
+  const config: InstanceWorker<string> = bootstrap === null
+    ? instance.config
+    : {
+      ...instance.config,
+      env: {
+        ...instance.config.env,
+        DEV_BOOTSTRAP: { type: "json", value: toJsonValue(bootstrap) },
+      },
+    };
+  return instanceToMiniflareWorker(config, bundle);
+}
+
+async function resolveMiniflareWorkerAsync(
+  instance: DevInstance,
+  bundle: Readonly<{ scriptPath: string; modules: WorkerModule[] }>,
+  rootDir: string,
+): Promise<FateDBVitestWorker> {
+  const spec = devBootstrapSpecOf(instance);
+  if (spec === undefined) {
+    return instanceToMiniflareWorker(instance.config, bundle);
+  }
+  const bootstrap = await resolveDevBootstrapAsync(spec, rootDir);
+  const config: InstanceWorker<string> = bootstrap === null
+    ? instance.config
+    : {
+      ...instance.config,
+      env: {
+        ...instance.config.env,
+        DEV_BOOTSTRAP: { type: "json", value: toJsonValue(bootstrap) },
+      },
+    };
   return instanceToMiniflareWorker(config, bundle);
 }
 
@@ -236,13 +279,14 @@ export function fatedbTest(
   input: DevInstance | FateDBTestOptions,
   extra?: FateDBTestExtraOptions,
 ): VitestPlugin[] {
-  const workers = resolveInstances(input).map((instance) => fatedbWorker(instance));
+  const bundle = resolveWorkerBundle();
+  const instances = resolveInstances(input).map(normalizeDevInstance);
   const seen = new Set<string>();
-  for (const worker of workers) {
-    if (seen.has(worker.name)) {
-      throw new RangeError(`fatedbTest: duplicate FateDB instance name ${JSON.stringify(worker.name)}`);
+  for (const instance of instances) {
+    if (seen.has(instance.config.name)) {
+      throw new RangeError(`fatedbTest: duplicate FateDB instance name ${JSON.stringify(instance.config.name)}`);
     }
-    seen.add(worker.name);
+    seen.add(instance.config.name);
   }
 
   const extraOptions: FateDBTestExtraOptions = isDevInstance(input) ? (extra ?? {}) : input;
@@ -260,6 +304,9 @@ export function fatedbTest(
       ? await extraOptions.cloudflare(ctx)
       : (extraOptions.cloudflare ?? {});
     const detected = detectWorkerConfig(base, resolvedRoot);
+    const workers = await Promise.all(
+      instances.map((instance) => resolveMiniflareWorkerAsync(instance, bundle, resolvedRoot)),
+    );
     const existingWorkers: readonly MiniflareWorkerOption[] = base.miniflare?.workers ?? [];
     const auxiliaryWorkers: MiniflareWorkerOption[] = [...existingWorkers, ...workers];
     return {

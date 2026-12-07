@@ -8,14 +8,19 @@
 
 import { fileURLToPath } from "node:url";
 import type { WorkerConfig } from "cf/config";
-import { buildDevBootstrap, type DevSeed } from "./dev-bootstrap.js";
+import {
+  buildDevBootstrap,
+  validateDevSeed,
+  type DevBootstrapSpec,
+  type DevSeed,
+} from "./dev/bootstrap.js";
 import type { ProjectionDefinitions } from "./domain/projection.js";
 import { parseProjectionsConfig } from "./projection-config.js";
 import { AUD, HOSTNAME, TEAM_DOMAIN } from "./server/access.js";
 import { CLIENT_ID, parseGrants, type GraphGrants } from "./server/authorization.js";
 import { COMPATIBILITY_DATE } from "./version.js";
 
-export type { DevSeed } from "./dev-bootstrap.js";
+export type { DevGraphSeed, DevSeed } from "./dev/bootstrap.js";
 export type { GraphGrants, GraphPermission } from "./server/authorization.js";
 export type {
   ProjectionBatchOptions, ProjectionConfig, ProjectionDefinitions, ProjectionR2SinkConfig, ProjectionRetryOptions,
@@ -102,6 +107,13 @@ export type DevInstanceOptions = Omit<FateDBOptions, "entrypoint"> & Readonly<{
 /** An auxiliary Worker descriptor returned by `devInstance(...)` for `@cloudflare/vite-plugin`. */
 export type DevInstance = Readonly<{ devOnly: true; config: InstanceWorker<string> }>;
 
+const devBootstrapSpecs = new WeakMap<DevInstance, DevBootstrapSpec>();
+
+/** Internal lookup for lazy seed specs attached by `devInstance(...)`. */
+export function devBootstrapSpecOf(instance: DevInstance): DevBootstrapSpec | undefined {
+  return devBootstrapSpecs.get(instance);
+}
+
 /**
  * A FateDB instance inside an app's own `cf dev` session, for the Vite plugin:
  *
@@ -114,11 +126,21 @@ export function devInstance(options: DevInstanceOptions): DevInstance {
   const entrypoint = fileURLToPath(new URL("./server/index.js", import.meta.url));
   const { autoCreateGraphs, seed, ...instanceOptions } = options;
   const config = fatedb({ ...instanceOptions, flushMs: options.flushMs ?? 200, entrypoint });
-  const bootstrap = buildDevBootstrap({ grants: options.grants, autoCreateGraphs, seed });
+  const validated = validateDevSeed(seed);
+  const bootstrap = buildDevBootstrap({
+    grants: options.grants,
+    autoCreateGraphs,
+    extraGraphs: validated.graphIds,
+    seed: validated.inlineSeed,
+  });
   if (bootstrap !== null) {
     config.env.DEV_BOOTSTRAP = { type: "json", value: toJsonValue(bootstrap) };
   }
-  return { devOnly: true, config };
+  const instance: DevInstance = { devOnly: true, config };
+  if (validated.hasLazyEntries) {
+    devBootstrapSpecs.set(instance, { grants: options.grants, autoCreateGraphs, seed });
+  }
+  return instance;
 }
 
 /** A copy of the grants as plain JSON, as the binding takes it. */

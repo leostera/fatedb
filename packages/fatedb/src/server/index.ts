@@ -11,7 +11,7 @@ import {
   createInProcessGraph, type FactInput, type GraphClient, type QueryAnswer, type QueryManyAnswer, type QueryOptions,
   type TransactionOptions, type TransactionReceipt,
 } from "../client.js";
-import { parseDevBootstrap } from "../dev-bootstrap.js";
+import { parseDevBootstrap } from "../dev/bootstrap.js";
 import type { FactDraft } from "../domain/fact.js";
 import { denied, invalid, unavailable, type Operation, type ReadFailure, type WriteFailure } from "../domain/failure.js";
 import { toValue, type FactValue, type Value } from "../domain/fact-value.js";

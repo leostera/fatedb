@@ -36,15 +36,17 @@ import { resolve } from "node:path";
 import { cloudflare, type PluginConfig as CloudflarePluginConfig } from "@cloudflare/vite-plugin";
 import type { Plugin as VitePlugin, ViteDevServer } from "vite";
 import {
+  devBootstrapSpecOf,
   devInstance,
   toJsonValue,
   type DevInstance,
   type DevInstanceOptions,
   type DevSeed,
 } from "./cloudflare.js";
-import { buildDevBootstrap } from "./dev-bootstrap.js";
+import { buildDevBootstrap, type ResolvedDevSeed } from "./dev/bootstrap.js";
+import { resolveDevBootstrapAsync } from "./dev/seed-loader.js";
 
-export type { DevInstance, DevInstanceOptions, DevSeed, GraphGrants, GraphPermission } from "./cloudflare.js";
+export type { DevGraphSeed, DevInstance, DevInstanceOptions, DevSeed, GraphGrants, GraphPermission } from "./cloudflare.js";
 
 /** Either raw local instance options or the return value of `devInstance(...)` from `fatedb/cloudflare`. */
 export type FateDBViteInstanceInput = DevInstanceOptions | DevInstance;
@@ -470,6 +472,7 @@ export function fatedbVite(
   }
 
   const standaloneMode = rawInstances.length === 0;
+  const auxSpecs = rawInstances.map((instance) => devBootstrapSpecOf(instance));
   const auxInstances = enableConsole
     ? rawInstances.map((instance) => withLocalConsoleDevInstance(instance, consoleClientId))
     : rawInstances;
@@ -478,6 +481,7 @@ export function fatedbVite(
   let isServe = false;
   let resolvedRoot = process.cwd();
   let resolvedEntrypoint: string | null = null;
+  let resolvedStandaloneSeed: ResolvedDevSeed | undefined;
 
   const userCf = options.cloudflare ?? {};
   const userConfigCustomizer = userCf.config;
@@ -486,11 +490,29 @@ export function fatedbVite(
   const modePlugin: VitePlugin = {
     name: "fatedb:vite-mode",
     enforce: "pre",
-    config(userConfig, env) {
+    async config(userConfig, env) {
       isServe = env.command === "serve";
       if (typeof userConfig.root === "string") {
         resolvedRoot = resolve(userConfig.root);
       }
+      if (!isServe) return;
+      if (standaloneMode) {
+        if (options.seed !== undefined) {
+          const resolved = await resolveDevBootstrapAsync({ seed: options.seed, autoCreateGraphs: false }, resolvedRoot);
+          resolvedStandaloneSeed = resolved?.seed;
+        }
+        return;
+      }
+      await Promise.all(
+        auxInstances.map(async (inst, index) => {
+          const spec = auxSpecs[index];
+          if (spec === undefined) return;
+          const bootstrap = await resolveDevBootstrapAsync(spec, resolvedRoot);
+          if (bootstrap !== null) {
+            inst.config.env.DEV_BOOTSTRAP = { type: "json", value: toJsonValue(bootstrap) };
+          }
+        }),
+      );
     },
   };
 
@@ -516,7 +538,7 @@ export function fatedbVite(
         const bootstrap = buildDevBootstrap({
           grants: existingGrants,
           autoCreateGraphs: options.autoCreateGraphs,
-          seed: options.seed,
+          seed: resolvedStandaloneSeed,
         });
         if (!enableConsole && bootstrap === null) return userResult;
         return {

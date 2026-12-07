@@ -3,7 +3,7 @@ import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { MAX_REQUEST_BYTES } from "../../src/storage/constants.js";
 import { createDatabase, createInProcessGraph, type FactInput, type FetchFunction, type GraphClient, type QueryAnswer, type Result } from "../../src/client.js";
-import { buildDevBootstrap } from "../../src/dev-bootstrap.js";
+import { buildDevBootstrap } from "../../src/dev/bootstrap.js";
 import type { ReadFailure } from "../../src/domain/failure.js";
 import { parseGraphId } from "../../src/domain/graph-id.js";
 import { handleConsoleApi } from "../../src/server/console.js";
