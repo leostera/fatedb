@@ -125,7 +125,7 @@ export const DEPLOY_RECORDING: readonly TerminalFrame[] = [
   { delayMs: 500, kind: "ok", text: 'Created onepiece-db: the FateDB instance "onepiece-db".' },
   { delayMs: 120, kind: "blank", text: "" },
   { delayMs: 420, kind: "cmd", text: "$ cd onepiece-db && bun install" },
-  { delayMs: 480, kind: "dim", text: "+ fatedb@0.11.0" },
+  { delayMs: 480, kind: "dim", text: "+ fatedb@0.12.0" },
   { delayMs: 240, kind: "ok", text: "131 packages installed [4.84s]" },
   { delayMs: 120, kind: "blank", text: "" },
   { delayMs: 440, kind: "cmd", text: "$ bun run deploy" },
