@@ -83,6 +83,12 @@ export type ConsoleOptions = Readonly<{
   clientId?: string;
 }>;
 
+/** Options for a local FateDB instance in `cf dev` (`devInstance`) or Vitest (`fatedbWorker` / `fatedbTest`). */
+export type DevInstanceOptions = Omit<FateDBOptions, "entrypoint">;
+
+/** An auxiliary Worker descriptor returned by `devInstance(...)` for `@cloudflare/vite-plugin`. */
+export type DevInstance = Readonly<{ devOnly: true; config: InstanceWorker<string> }>;
+
 /**
  * A FateDB instance inside an app's own `cf dev` session, for the Vite plugin:
  *
@@ -91,9 +97,12 @@ export type ConsoleOptions = Readonly<{
  * The app's binding then reaches it with its props; a call between two dev sessions arrives
  * without them, and is denied. It never ships with the app: deploy the instance from its project.
  */
-export function devInstance(options: Omit<FateDBOptions, "entrypoint">): { devOnly: true; config: InstanceWorker<string> } {
+export function devInstance(options: DevInstanceOptions): DevInstance {
   const entrypoint = fileURLToPath(new URL("./server/index.js", import.meta.url));
-  return { devOnly: true, config: fatedb({ ...options, entrypoint }) };
+  return {
+    devOnly: true,
+    config: fatedb({ ...options, flushMs: options.flushMs ?? 200, entrypoint }),
+  };
 }
 
 /** A copy of the grants as plain JSON, as the binding takes it. */
@@ -104,7 +113,7 @@ function plainGrants(grants: GraphGrants): Record<string, Record<string, string[
 
 export { COMPATIBILITY_DATE } from "./version.js";
 
-type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type DurableObjectNamespaceBinding = { type: "durable-object"; worker: string; exportName: string };
 type SqliteClass = { type: "durable-object"; storage: "sqlite" };
 type WorkerServiceBinding = { type: "worker"; worker: string; exportName?: string };

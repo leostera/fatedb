@@ -156,23 +156,40 @@ export default {
 };
 \`\`\`
 
-## Local development
+## Local development and testing
 
 \`bun run dev\` runs the instance on its own. An app's own \`cf dev\` session should run it too, so
 that its binding's props reach it (a call from another dev session arrives without them, and is
-denied). In the app's \`vite.config.ts\`:
+denied). Export \`localDb\` from the app's \`vite.config.ts\` and share it with \`vitest.config.ts\`:
 
 \`\`\`ts
+// vite.config.ts
+import { cloudflare } from "@cloudflare/vite-plugin";
 import { devInstance } from "fatedb/cloudflare";
+import { defineConfig } from "vite";
+
+export const localDb = devInstance({
+  name: "${name}",
+  grants: { "my-app": { "*": ["read", "write"] } },
+});
 
 export default defineConfig({
-  plugins: [cloudflare({
-    auxiliaryWorkers: [devInstance({ name: "${name}", grants: { "my-app": { "*": ["read", "write"] } } })],
-  })],
+  plugins: [cloudflare({ auxiliaryWorkers: [localDb] })],
 });
 \`\`\`
 
-It runs only in dev: the app deploys alone, and binds to the instance this project deploys.
+\`\`\`ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { fatedbTest } from "fatedb/vitest";
+import { localDb } from "./vite.config.ts";
+
+export default defineConfig({
+  plugins: [fatedbTest(localDb)],
+});
+\`\`\`
+
+It runs only in dev and tests: the app deploys alone, and binds to the instance this project deploys.
 
 ## Grants
 

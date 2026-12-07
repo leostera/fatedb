@@ -2,12 +2,16 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import { devInstance } from "fatedb/cloudflare";
 import { defineConfig } from "vite";
 
-// `cf dev` runs the app and, beside it, a local instance named like the one it binds. Only in dev:
-// the app deploys alone.
+// Shared by `cf dev` (below) and `vitest` (`vitest.config.ts`). Only runs locally: the app deploys alone.
+export const localDb = devInstance({
+  name: "my-db",
+  grants: { todo: { "shared-todo": ["read", "write"] } },
+});
+
 export default defineConfig({
   plugins: [
     cloudflare({
-      auxiliaryWorkers: [devInstance({ name: "my-db", grants: { todo: { "shared-todo": ["read", "write"] } } })],
+      auxiliaryWorkers: [localDb],
     }),
   ],
 });

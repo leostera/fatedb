@@ -25,6 +25,7 @@
       },
       "devDependencies": {
         "@cloudflare/vite-plugin": "2.0.0-beta.sha-91c870c02",
+        "@cloudflare/vitest-plugin": "1.4.0",
         "@types/node": "25.6.0",
         "cf": "1.0.0-beta.14",
         "tsx": "4.23.15",
@@ -40,6 +41,7 @@
       },
       "devDependencies": {
         "@cloudflare/vite-plugin": "2.0.0-beta.sha-91c870c02",
+        "@cloudflare/vitest-plugin": "1.4.0",
         "@types/node": "25.6.0",
         "cf": "1.0.0-beta.14",
         "tsx": "4.23.15",
@@ -49,7 +51,7 @@
     },
     "packages/fatedb": {
       "name": "fatedb",
-      "version": "0.10.0",
+      "version": "0.11.0",
       "bin": {
         "fatedb": "dist/bin.js",
       },
@@ -68,9 +70,11 @@
         "vite": "8.3.4",
       },
       "peerDependencies": {
+        "@cloudflare/vitest-plugin": ">=1.4.0",
         "cf": ">=1.0.0-beta.14",
       },
       "optionalPeers": [
+        "@cloudflare/vitest-plugin",
         "cf",
       ],
     },

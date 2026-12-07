@@ -81,23 +81,42 @@ A fact's value is tagged with its type. Write it as JavaScript holds it, and a q
 
 Each variable of a row holds the value of the fact that first binds it, and an entity is its id. An atom matches a value of its own kind: `"open"` matches text and references, `42` an integer, `4.2` a decimal. `=`, `<` and the other comparisons compare integers and decimals by value. `JSON.stringify` cannot hold a bigint, so turn numbers into strings or numbers before you send rows on as JSON.
 
-## Local development
+## Local development and testing with Vitest
 
-`bun run dev` in the instance's project runs it on its own. An app's own `cf dev` session should run the instance too, so that the binding's props reach it: a call from another dev session arrives without them, and is denied. In the app's `vite.config.ts`:
+`bun run dev` in the instance's project runs it on its own. An app's own `cf dev` session should run the instance too, so that the binding's props reach it: a call from another dev session arrives without them, and is denied. Export the `devInstance(...)` from `vite.config.ts` and share it with `vitest.config.ts`:
 
 ```ts
+// vite.config.ts
 import { cloudflare } from "@cloudflare/vite-plugin";
 import { devInstance } from "fatedb/cloudflare";
 import { defineConfig } from "vite";
 
+export const localDb = devInstance({
+  name: "my-db",
+  grants: { "my-app": { "*": ["read", "write"] } },
+});
+
 export default defineConfig({
-  plugins: [cloudflare({
-    auxiliaryWorkers: [devInstance({ name: "my-db", grants: { "my-app": { "*": ["read", "write"] } } })],
-  })],
+  plugins: [cloudflare({ auxiliaryWorkers: [localDb] })],
 });
 ```
 
 It runs only in dev: the app deploys alone, and binds to the instance its own project deploys. Local data lives in the app's `.cloudflare/state/`.
+
+To test your Worker against a real local FateDB instance (real SQLite Durable Objects, R2, Datalog, and grants) in Vitest with `@cloudflare/vitest-plugin`, use `fatedbTest(...)` from `fatedb/vitest`:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from "vitest/config";
+import { fatedbTest } from "fatedb/vitest";
+import { localDb } from "./vite.config.ts";
+
+export default defineConfig({
+  plugins: [fatedbTest(localDb)],
+});
+```
+
+`fatedbTest(...)` auto-detects `cloudflare.config.ts` or `wrangler.{jsonc,json,toml}`, boots your Worker alongside the local FateDB Worker(s), and supports `SELF.fetch(...)` and `env.FATEDB` with your binding's `props: { clientId }`. If you already configure `cloudflareTest(...)` directly, pass `fatedbWorker(localDb)` into `miniflare.workers`.
 
 ## Grants
 

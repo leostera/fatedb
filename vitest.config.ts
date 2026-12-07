@@ -20,6 +20,26 @@ export default defineConfig({
         },
       },
       {
+        extends: "./examples/quickstart/vitest.config.ts",
+        test: {
+          name: "example-quickstart",
+          root: resolve(root, "examples/quickstart"),
+          include: ["test/worker.test.ts"],
+          fileParallelism: false,
+          maxWorkers: 1,
+        },
+      },
+      {
+        extends: "./examples/shared-todo/vitest.config.ts",
+        test: {
+          name: "example-shared-todo",
+          root: resolve(root, "examples/shared-todo"),
+          include: ["test/worker.test.ts"],
+          fileParallelism: false,
+          maxWorkers: 1,
+        },
+      },
+      {
         plugins: [spock({ rootDir: root })],
         // Storage modules start background work with waitUntil from the Workers runtime.
         resolve: { alias: { "cloudflare:workers": resolve(root, "packages/fatedb/tests/node/support/cloudflare-workers.ts") } },
@@ -33,6 +53,7 @@ export default defineConfig({
             "examples/*/test/**/*.test.ts",
             "sites/*/test/**/*.test.ts",
           ],
+          exclude: ["examples/*/test/worker.test.ts"],
           restoreMocks: true,
           testTimeout: 20_000,
           hookTimeout: 20_000,

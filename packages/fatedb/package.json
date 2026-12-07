@@ -37,6 +37,10 @@
       "types": "./dist/cloudflare.d.ts",
       "import": "./dist/cloudflare.js"
     },
+    "./vitest": {
+      "types": "./dist/vitest.d.ts",
+      "import": "./dist/vitest.js"
+    },
     "./package.json": "./package.json"
   },
   "bin": {
@@ -51,16 +55,20 @@
     "access": "public"
   },
   "peerDependencies": {
+    "@cloudflare/vitest-plugin": ">=1.4.0",
     "cf": ">=1.0.0-beta.14"
   },
   "peerDependenciesMeta": {
+    "@cloudflare/vitest-plugin": {
+      "optional": true
+    },
     "cf": {
       "optional": true
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build:package": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && bun run --cwd ../fatedb-console build && node scripts/console-assets.ts",
+    "build:package": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && bun run --cwd ../fatedb-console build && node scripts/console-assets.ts && node scripts/bundle-worker.ts",
     "prepack": "bun run build:package",
     "prepublishOnly": "bun run check",
     "test": "bun run --cwd ../.. vitest run --config vitest.config.ts --project=worker packages/fatedb/tests",
