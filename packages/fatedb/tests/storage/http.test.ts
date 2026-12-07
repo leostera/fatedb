@@ -3,12 +3,15 @@ import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { MAX_REQUEST_BYTES } from "../../src/storage/constants.js";
 import { createDatabase, createInProcessGraph, type FactInput, type FetchFunction, type GraphClient, type QueryAnswer, type Result } from "../../src/client.js";
+import { buildDevBootstrap } from "../../src/dev-bootstrap.js";
 import type { ReadFailure } from "../../src/domain/failure.js";
 import { parseGraphId } from "../../src/domain/graph-id.js";
+import { handleConsoleApi } from "../../src/server/console.js";
+import { ensureDevBootstrap } from "../../src/server/index.js";
 import { backgroundSettled } from "../../src/storage/environment.js";
 import { handleGraphRequest, jsonResponse, queryInProcess, queryManyInProcess } from "../../src/storage/http.js";
 import { readManifest } from "../../src/storage/manifest.js";
-import { clearQueryCache } from "../../src/storage/operations.js";
+import { clearQueryCache, query as storageQuery, transact as storageTransact } from "../../src/storage/operations.js";
 import { freshGraph as makeGraph, getTestEnv } from "./support/graphs.js";
 
 const origin = "https://fatedb.test";
@@ -240,5 +243,98 @@ describe("the query route, in process", () => {
       expect(b.value.watermark).toBe(a.value.watermark);
       expect(b.value.answers.map((x) => x.rows)).toEqual(a.value.answers.map((x) => x.rows));
     }
+  });
+
+  it("auto-creates granted graphs and seeds empty graphs idempotently via DEV_BOOTSTRAP", async () => {
+    const suffix = Date.now().toString(36);
+    const grantedOnly = `dev-granted-${suffix}`;
+    const seededGraph = `dev-seeded-${suffix}`;
+
+    const bootstrap = buildDevBootstrap({
+      grants: {
+        app: {
+          [grantedOnly]: ["read", "write"],
+          [seededGraph]: ["read", "write"],
+          "*": ["read"],
+        },
+      },
+      seed: {
+        [seededGraph]: [
+          { source: "seed:dev", entity: "app:task:1", field: "schema:type", value: { type: "reference", value: "app:Task" } },
+          { source: "seed:dev", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Seeded task" } },
+          { source: "seed:dev", entity: "app:task:1", field: "app:task:points", value: { type: "number", value: 7n } },
+        ],
+      },
+    });
+    expect(bootstrap).not.toBeNull();
+
+    const env = { ...getTestEnv(), FLUSH_MS: "100", DEV_BOOTSTRAP: bootstrap };
+    await ensureDevBootstrap(env);
+
+    // Console /api/graphs immediately lists both graphs (granted-only at 0 facts, seeded at 3 facts)
+    const adminEnv = {
+      ...env,
+      GRAPH_GRANTS: {
+        app: { [grantedOnly]: ["read", "write"], [seededGraph]: ["read", "write"] },
+        console: { "*": ["read", "write"] },
+      },
+    };
+    const cfg = {
+      mode: "local-dev" as const,
+      hostname: "localhost",
+      clientId: "console",
+      name: "dev-db",
+      bucket: "dev-db-index",
+    };
+    const graphsRes = await handleConsoleApi(
+      new Request("http://localhost:8790/api/graphs"),
+      adminEnv,
+      cfg,
+      { kind: "person", email: "local@dev" },
+    );
+    expect(graphsRes.status).toBe(200);
+    const graphsPayload: unknown = await graphsRes.json();
+    expect(graphsPayload).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: grantedOnly, facts: 0 }),
+        expect.objectContaining({ id: seededGraph, facts: expect.any(Number) }),
+      ]),
+    );
+    const seededRow = Array.isArray(graphsPayload)
+      ? graphsPayload.find((g): g is { id: string; facts: number } => typeof g === "object" && g !== null && "id" in g && g.id === seededGraph)
+      : undefined;
+    expect(seededRow?.facts).toBeGreaterThan(0);
+
+    // Snapshot query immediately sees all seeded facts
+    const snap = await storageQuery(env, seededGraph, {
+      query: "app:task:title(E, T), app:task:points(E, P)",
+      consistency: "snapshot",
+    });
+    expect(snap.rows).toEqual([
+      {
+        E: { type: "reference", value: "app:task:1" },
+        T: { type: "text", value: "Seeded task" },
+        P: { type: "number", value: "7" },
+      },
+    ]);
+
+    // Retracting a seeded fact + re-running ensureDevBootstrap never resurrects it
+    const edited = await storageTransact(env, seededGraph, {
+      facts: [
+        { source: "seed:dev", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Seeded task" }, retraction: true },
+        { source: "app:user", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Edited title" } },
+      ],
+    });
+    await ensureDevBootstrap(env);
+    const afterEdit = await storageQuery(env, seededGraph, {
+      query: "app:task:title(E, T)",
+      readToken: edited.readToken,
+    });
+    expect(afterEdit.rows).toEqual([
+      {
+        E: { type: "reference", value: "app:task:1" },
+        T: { type: "text", value: "Edited title" },
+      },
+    ]);
   });
 });

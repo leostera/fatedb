@@ -37,11 +37,14 @@ import { cloudflare, type PluginConfig as CloudflarePluginConfig } from "@cloudf
 import type { Plugin as VitePlugin, ViteDevServer } from "vite";
 import {
   devInstance,
+  toJsonValue,
   type DevInstance,
   type DevInstanceOptions,
+  type DevSeed,
 } from "./cloudflare.js";
+import { buildDevBootstrap } from "./dev-bootstrap.js";
 
-export type { DevInstance, DevInstanceOptions, GraphGrants, GraphPermission } from "./cloudflare.js";
+export type { DevInstance, DevInstanceOptions, DevSeed, GraphGrants, GraphPermission } from "./cloudflare.js";
 
 /** Either raw local instance options or the return value of `devInstance(...)` from `fatedb/cloudflare`. */
 export type FateDBViteInstanceInput = DevInstanceOptions | DevInstance;
@@ -63,6 +66,16 @@ export type FateDBViteExtraOptions = Readonly<{
   consolePort?: number;
   /** Client ID used by the local Control Plane and `/mcp`. Defaults to `"console"`. */
   consoleClientId?: string;
+  /**
+   * Automatically create graphs explicitly named in `grants` (excluding `"*"`) and `seed` on local
+   * startup so they immediately appear in the Control Plane and `/mcp`. Defaults to `true`.
+   */
+  autoCreateGraphs?: boolean;
+  /**
+   * Seed facts per graph, applied idempotently when the graph is empty on first local startup
+   * (standalone mode; in auxiliary mode you can also set `seed` directly on `devInstance(...)`).
+   */
+  seed?: DevSeed;
 }>;
 
 /** Options for `fatedbVite(...)`. */
@@ -282,6 +295,27 @@ function loopbackTargetHost(address: string | undefined): string {
 
 type StartedConsole = Readonly<{ name: string; port: number; server: Server }>;
 
+function colorsEnabled(): boolean {
+  const env = process.env;
+  if (env["NO_COLOR"] !== undefined && env["NO_COLOR"] !== "") return false;
+  if (env["FORCE_COLOR"] === "0") return false;
+  if (env["FORCE_COLOR"] !== undefined) return true;
+  return Boolean(process.stdout.isTTY);
+}
+
+function formatDevUrlLine(label: string, padding: string, url: string, suffix = ""): string {
+  if (!colorsEnabled()) {
+    return `  ➜  ${label}:${padding}${url}${suffix}`;
+  }
+  const green = (text: string) => `\x1b[32m${text}\x1b[39m`;
+  const bold = (text: string) => `\x1b[1m${text}\x1b[22m`;
+  const cyan = (text: string) => `\x1b[36m${text}\x1b[39m`;
+  const dim = (text: string) => `\x1b[2m${text}\x1b[22m`;
+  const coloredUrl = cyan(url.replace(/:(\d+)(\/|$)/, (_, port: string, slash: string) => `:${bold(port)}${slash}`));
+  const coloredSuffix = suffix === "" ? "" : dim(suffix);
+  return `  ${green("➜")}  ${bold(label)}:${padding}${coloredUrl}${coloredSuffix}`;
+}
+
 async function startSingleConsoleProxy(options: Readonly<{
   instanceName: string;
   bindingName: string;
@@ -319,9 +353,9 @@ function attachAuxiliaryConsoles(
     if (urlsLogged || started.length === 0) return;
     urlsLogged = true;
     for (const entry of started) {
-      const label = auxInstances.length > 1 ? ` (${entry.name})` : "";
-      server.config.logger.info(`  ➜  FateDB Console: http://localhost:${entry.port}/${label}`);
-      server.config.logger.info(`  ➜  FateDB MCP:     http://localhost:${entry.port}/mcp${label}`);
+      const suffix = auxInstances.length > 1 ? ` (${entry.name})` : "";
+      server.config.logger.info(formatDevUrlLine("FateDB Console", " ", `http://localhost:${entry.port}/`, suffix));
+      server.config.logger.info(formatDevUrlLine("FateDB MCP", "     ", `http://localhost:${entry.port}/mcp`, suffix));
     }
   };
 
@@ -372,8 +406,8 @@ function attachStandaloneConsoleBanner(server: ViteDevServer): void {
     originalPrintUrls();
     const base = server.resolvedUrls?.local[0]?.replace(/\/$/, "");
     if (base !== undefined) {
-      server.config.logger.info(`  ➜  FateDB Console: ${base}/`);
-      server.config.logger.info(`  ➜  FateDB MCP:     ${base}/mcp`);
+      server.config.logger.info(formatDevUrlLine("FateDB Console", " ", `${base}/`));
+      server.config.logger.info(formatDevUrlLine("FateDB MCP", "     ", `${base}/mcp`));
     }
   };
 }
@@ -468,7 +502,8 @@ export function fatedbVite(
         ? userConfigCustomizer(entryWorkerConfig)
         : userConfigCustomizer;
       const mergedBase = userResult ?? {};
-      if (!isServe || !enableConsole) return userResult;
+      if (!isServe) return userResult;
+      if (!standaloneMode && !enableConsole) return userResult;
 
       if (typeof entryWorkerConfig.entrypoint === "string") {
         resolvedEntrypoint = resolve(resolvedRoot, entryWorkerConfig.entrypoint);
@@ -478,25 +513,39 @@ export function fatedbVite(
         const entryName = typeof entryWorkerConfig.name === "string" ? entryWorkerConfig.name : "fatedb";
         const bucket = readEntryBucketName(entryWorkerConfig.env, entryName);
         const existingGrants = readEntryGrants(entryWorkerConfig.env);
+        const bootstrap = buildDevBootstrap({
+          grants: existingGrants,
+          autoCreateGraphs: options.autoCreateGraphs,
+          seed: options.seed,
+        });
+        if (!enableConsole && bootstrap === null) return userResult;
         return {
           ...mergedBase,
           env: {
             ...entryWorkerConfig.env,
             ...mergedBase.env,
-            GRAPH_GRANTS: {
-              type: "json",
-              value: grantsWithLocalConsole(existingGrants, consoleClientId),
-            },
-            CONSOLE: {
-              type: "json",
-              value: {
-                mode: "local-dev",
-                hostname: "localhost",
-                clientId: consoleClientId,
-                name: entryName,
-                bucket,
+            ...(enableConsole ? {
+              GRAPH_GRANTS: {
+                type: "json",
+                value: grantsWithLocalConsole(existingGrants, consoleClientId),
               },
-            },
+              CONSOLE: {
+                type: "json",
+                value: {
+                  mode: "local-dev",
+                  hostname: "localhost",
+                  clientId: consoleClientId,
+                  name: entryName,
+                  bucket,
+                },
+              },
+            } : {}),
+            ...(bootstrap === null ? {} : {
+              DEV_BOOTSTRAP: {
+                type: "json",
+                value: toJsonValue(bootstrap),
+              },
+            }),
           },
         };
       }

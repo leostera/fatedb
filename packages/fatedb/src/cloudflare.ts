@@ -8,12 +8,14 @@
 
 import { fileURLToPath } from "node:url";
 import type { WorkerConfig } from "cf/config";
+import { buildDevBootstrap, type DevSeed } from "./dev-bootstrap.js";
 import type { ProjectionDefinitions } from "./domain/projection.js";
 import { parseProjectionsConfig } from "./projection-config.js";
 import { AUD, HOSTNAME, TEAM_DOMAIN } from "./server/access.js";
 import { CLIENT_ID, parseGrants, type GraphGrants } from "./server/authorization.js";
 import { COMPATIBILITY_DATE } from "./version.js";
 
+export type { DevSeed } from "./dev-bootstrap.js";
 export type { GraphGrants, GraphPermission } from "./server/authorization.js";
 export type {
   ProjectionBatchOptions, ProjectionConfig, ProjectionDefinitions, ProjectionR2SinkConfig, ProjectionRetryOptions,
@@ -84,7 +86,18 @@ export type ConsoleOptions = Readonly<{
 }>;
 
 /** Options for a local FateDB instance in `cf dev` (`devInstance`) or Vitest (`fatedbWorker` / `fatedbTest`). */
-export type DevInstanceOptions = Omit<FateDBOptions, "entrypoint">;
+export type DevInstanceOptions = Omit<FateDBOptions, "entrypoint"> & Readonly<{
+  /**
+   * Automatically create graphs explicitly named in `grants` (excluding `"*"`) and `seed` on local
+   * startup so they immediately appear in the Control Plane and `/mcp`. Defaults to `true`.
+   */
+  autoCreateGraphs?: boolean;
+  /**
+   * Seed facts per graph, applied idempotently when the graph is empty on first local startup.
+   * Shared automatically between `cf dev` (`fatedbVite`) and Vitest (`fatedbTest` / `fatedbWorker`).
+   */
+  seed?: DevSeed;
+}>;
 
 /** An auxiliary Worker descriptor returned by `devInstance(...)` for `@cloudflare/vite-plugin`. */
 export type DevInstance = Readonly<{ devOnly: true; config: InstanceWorker<string> }>;
@@ -99,10 +112,13 @@ export type DevInstance = Readonly<{ devOnly: true; config: InstanceWorker<strin
  */
 export function devInstance(options: DevInstanceOptions): DevInstance {
   const entrypoint = fileURLToPath(new URL("./server/index.js", import.meta.url));
-  return {
-    devOnly: true,
-    config: fatedb({ ...options, flushMs: options.flushMs ?? 200, entrypoint }),
-  };
+  const { autoCreateGraphs, seed, ...instanceOptions } = options;
+  const config = fatedb({ ...instanceOptions, flushMs: options.flushMs ?? 200, entrypoint });
+  const bootstrap = buildDevBootstrap({ grants: options.grants, autoCreateGraphs, seed });
+  if (bootstrap !== null) {
+    config.env.DEV_BOOTSTRAP = { type: "json", value: toJsonValue(bootstrap) };
+  }
+  return { devOnly: true, config };
 }
 
 /** A copy of the grants as plain JSON, as the binding takes it. */
@@ -160,6 +176,7 @@ export type InstanceWorker<E extends Entrypoint = Entrypoint> = {
     TELEMETRY_MODE?: { type: "text"; value: string };
     CONSOLE?: { type: "json"; value: ConsoleBindingValue };
     PROJECTIONS_CONFIG?: { type: "json"; value: JsonValue };
+    DEV_BOOTSTRAP?: { type: "json"; value: JsonValue };
   } & Record<string, InstanceBinding>;
   exports: { FatePartitionDO: SqliteClass; FateIndexShardDO: SqliteClass; FateGraphControlDO: SqliteClass; FateProjectionDO: SqliteClass; FateTelemetryDO: SqliteClass };
 };

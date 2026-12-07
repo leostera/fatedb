@@ -26,7 +26,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import {
-  fatedb,
+  devInstance,
   type DevInstance,
   type DevInstanceOptions,
   type InstanceWorker,
@@ -182,7 +182,7 @@ export function fatedbWorker(input: FateDBInstanceInput): FateDBVitestWorker {
   const bundle = resolveWorkerBundle();
   const config = isDevInstance(input)
     ? input.config
-    : fatedb({ ...input, flushMs: input.flushMs ?? DEFAULT_TEST_FLUSH_MS, entrypoint: bundle.scriptPath });
+    : devInstance({ ...input, flushMs: input.flushMs ?? DEFAULT_TEST_FLUSH_MS }).config;
   return instanceToMiniflareWorker(config, bundle);
 }
 

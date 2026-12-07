@@ -11,15 +11,18 @@ import {
   createInProcessGraph, type FactInput, type GraphClient, type QueryAnswer, type QueryManyAnswer, type QueryOptions,
   type TransactionOptions, type TransactionReceipt,
 } from "../client.js";
+import { parseDevBootstrap } from "../dev-bootstrap.js";
+import type { FactDraft } from "../domain/fact.js";
 import { denied, invalid, unavailable, type Operation, type ReadFailure, type WriteFailure } from "../domain/failure.js";
 import { toValue, type FactValue, type Value } from "../domain/fact-value.js";
 import { parseGraphId, type GraphId } from "../domain/graph-id.js";
 import { parseMaxStalenessMs } from "../domain/read-token.js";
 import { err, isRecord, ok, type Result } from "../domain/result.js";
 import type { GraphSchemaObservation } from "../domain/schema-observation.js";
-import type { StorageEnv } from "../storage/environment.js";
+import { MAX_TRANSACTION_FACTS } from "../storage/constants.js";
+import { manifestKey, type StorageEnv } from "../storage/environment.js";
 import { handleGraphRequest, jsonResponse, queryInProcess, queryManyInProcess } from "../storage/http.js";
-import { GraphError } from "../storage/operations.js";
+import { createGraph, GraphError, query as storageQuery, transact as storageTransact } from "../storage/operations.js";
 import { COMPATIBILITY_DATE, VERSION } from "../version.js";
 import { authenticate, consoleConfig, isCrossSiteWrite, isLoopbackHostname, isRefusal } from "./access.js";
 import { describeEntity, graphDetail, listGraphs, observedSchema, runQuery } from "./admin.js";
@@ -52,7 +55,67 @@ export type GraphWriteOptions = Readonly<Pick<TransactionOptions, "clientRequest
  * What the instance's config binds (`fatedb/cloudflare`): the storage, the grants, the
  * Worker Loader that runs agents' code, and the console's settings when it has one.
  */
-export type ServiceEnv = StorageEnv & Readonly<{ GRAPH_GRANTS: unknown; LOADER: WorkerLoader; CONSOLE?: unknown }>;
+export type ServiceEnv = StorageEnv & Readonly<{
+  GRAPH_GRANTS: unknown;
+  LOADER: WorkerLoader;
+  CONSOLE?: unknown;
+  DEV_BOOTSTRAP?: unknown;
+}>;
+
+let devBootstrapInFlight: Promise<void> | null = null;
+
+async function writeSeedChunks(
+  env: StorageEnv,
+  graphId: string,
+  facts: readonly FactDraft[],
+  chunkIndex = 0,
+  lastReadToken?: string,
+): Promise<string | undefined> {
+  const start = chunkIndex * MAX_TRANSACTION_FACTS;
+  if (start >= facts.length) return lastReadToken;
+  const chunk = facts.slice(start, start + MAX_TRANSACTION_FACTS);
+  const receipt = await storageTransact(env, graphId, {
+    facts: chunk,
+    clientRequestToken: `fatedb:dev-seed:${graphId}:${chunkIndex}`,
+    ...(lastReadToken === undefined ? {} : { readToken: lastReadToken }),
+  });
+  return writeSeedChunks(env, graphId, facts, chunkIndex + 1, receipt.readToken);
+}
+
+async function bootstrapSingleGraph(
+  env: StorageEnv,
+  graphId: string,
+  seedFacts: readonly FactDraft[] | undefined,
+): Promise<void> {
+  if ((await env.INDEX.head(manifestKey(graphId))) !== null) return;
+  await createGraph(env, graphId, {});
+  if (seedFacts === undefined || seedFacts.length === 0) return;
+  const readToken = await writeSeedChunks(env, graphId, seedFacts);
+  if (readToken !== undefined) {
+    // Wait once for the local index shard to publish the seeded facts so Control Plane counts,
+    // /mcp, and snapshot queries see them immediately after startup.
+    await storageQuery(env, graphId, { query: "schema:type(E, T)", readToken, consistency: "snapshot" });
+  }
+}
+
+export async function ensureDevBootstrap(env: StorageEnv & Readonly<{ DEV_BOOTSTRAP?: unknown }>): Promise<void> {
+  if (env.DEV_BOOTSTRAP === undefined) return;
+  const bootstrap = parseDevBootstrap(env.DEV_BOOTSTRAP);
+  if (bootstrap === null) return;
+  if (devBootstrapInFlight !== null) {
+    await devBootstrapInFlight;
+    return;
+  }
+  const run = Promise.all(
+    bootstrap.graphs.map((graphId) => bootstrapSingleGraph(env, graphId, bootstrap.seed[graphId])),
+  ).then(() => undefined);
+  devBootstrapInFlight = run;
+  try {
+    await run;
+  } finally {
+    if (devBootstrapInFlight === run) devBootstrapInFlight = null;
+  }
+}
 
 function bindGraph(env: StorageEnv, graphId: GraphId): GraphClient {
   // The public client over the graph routes, in process: one parser and one code path, never a
@@ -260,6 +323,7 @@ export default class FateDBService extends WorkerEntrypoint<ServiceEnv> {
   // RpcTarget instead share the getGraph invocation's budgets. Every one-shot call is authorized:
   // it is not a caller-supplied capability.
   async query(input: { graphId: string; query: string } & GraphReadOptions): Promise<Result<QueryAnswer, ReadFailure>> {
+    await ensureDevBootstrap(this.env);
     const fields = parseOptions(input, ["graphId", "query", "readToken", "consistency", "maxStalenessMs"], "queries");
     if (!fields.ok) return fields;
     const { graphId, query, ...options } = fields.value;
@@ -271,6 +335,7 @@ export default class FateDBService extends WorkerEntrypoint<ServiceEnv> {
   }
 
   async queryMany(input: { graphId: string; queries: readonly string[] } & GraphReadOptions): Promise<Result<QueryManyAnswer, ReadFailure>> {
+    await ensureDevBootstrap(this.env);
     const fields = parseOptions(input, ["graphId", "queries", "readToken", "consistency", "maxStalenessMs"], "batch queries");
     if (!fields.ok) return fields;
     const { graphId, queries, ...options } = fields.value;
@@ -285,6 +350,7 @@ export default class FateDBService extends WorkerEntrypoint<ServiceEnv> {
 
   /** A handle for the graph, whatever it is given: its operations answer why they cannot run. */
   async getGraph(input: { graphId: string }): Promise<Graph> {
+    await ensureDevBootstrap(this.env);
     const fields = parseOptions(input, ["graphId"], "graph handles");
     const graphId = fields.ok ? fields.value["graphId"] : undefined;
     const telemetry: TelemetryContext = { env: this.env, ctx: this.ctx, clientId: this.#clientId() };
@@ -320,6 +386,7 @@ export default class FateDBService extends WorkerEntrypoint<ServiceEnv> {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    await ensureDevBootstrap(this.env);
     const url = new URL(request.url);
     const props = this.ctx.props;
     if (typeof props === "object" && props !== null && Object.keys(props).length > 0) {

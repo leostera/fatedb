@@ -93,7 +93,13 @@ import { defineConfig } from "vite";
 
 export const localDb = devInstance({
   name: "my-db",
-  grants: { "my-app": { "*": ["read", "write"] } },
+  grants: { "my-app": { "release-assistant": ["read", "write"] } },
+  // Optional: seed facts per graph (applied once when the graph is empty, shared with Vitest)
+  seed: {
+    "release-assistant": [
+      { source: "seed:dev", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Ship v0.12" } },
+    ],
+  },
 });
 
 export default defineConfig({
@@ -101,7 +107,7 @@ export default defineConfig({
 });
 ```
 
-Running `cf dev` starts your app (e.g. `http://localhost:5173/`), the local FateDB Worker, the full **FateDB Control Plane** (`http://localhost:8790/`), and **`/mcp`** (`http://localhost:8790/mcp`) with no Cloudflare Access setup needed locally. Local dev mode is restricted to loopback hosts (`localhost` / `127.0.0.1`) and never runs in `cf build` or `cf deploy`: the app deploys alone and binds to the production instance. Local data lives in the app's `.cloudflare/state/`.
+Running `cf dev` starts your app (e.g. `http://localhost:5173/`), the local FateDB Worker, the full **FateDB Control Plane** (`http://localhost:8790/`), and **`/mcp`** (`http://localhost:8790/mcp`) with no Cloudflare Access setup needed locally. Any graph explicitly named in `grants` (excluding `"*"`) or `seed` is automatically created on startup, and `seed` facts are applied once when a graph is empty (set `autoCreateGraphs: false` to opt out). Local dev mode is restricted to loopback hosts (`localhost` / `127.0.0.1`) and never runs in `cf build` or `cf deploy`: the app deploys alone and binds to the production instance. Local data lives in the app's `.cloudflare/state/`.
 
 To test your Worker against a real local FateDB instance (real SQLite Durable Objects, R2, Datalog, and grants) in Vitest with `@cloudflare/vitest-plugin`, use `fatedbTest(...)` from `fatedb/vitest`:
 

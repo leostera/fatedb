@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { devInstance } from "../../../src/cloudflare.js";
+import { devInstance, fatedb } from "../../../src/cloudflare.js";
 import { authenticate, consoleConfig, isCrossSiteWrite, isLoopbackHostname, isRefusal } from "../../../src/server/access.js";
 import { fatedbVite } from "../../../src/vite.js";
+import { fatedbWorker } from "../../../src/vitest.js";
 
 describe("fatedb/vite and local-dev control plane security", () => {
   test("fatedbVite supports standalone, shared devInstance, inline options, and multiple instances", () => {
@@ -108,6 +109,97 @@ describe("fatedb/vite and local-dev control plane security", () => {
       expect(isRefusal(noJwt)).toBe(true);
       if (isRefusal(noJwt)) expect(noJwt.status).toBe(401);
     }
+  });
+
+  test("devInstance auto-creates granted graphs and validates/normalizes seed facts (never in production fatedb)", () => {
+    // Production fatedb() never emits DEV_BOOTSTRAP
+    const prod = fatedb({
+      name: "prod-db",
+      entrypoint: "./index.ts",
+      grants: { app: { "release-assistant": ["read", "write"] } },
+    });
+    expect(prod.env.DEV_BOOTSTRAP).toBeUndefined();
+
+    // Concrete graph IDs from grants are auto-created, "*" is skipped
+    const granted = devInstance({
+      name: "dev-db",
+      grants: {
+        app: { "release-assistant": ["read", "write"], "*": ["read"] },
+        worker: { "audit-log": ["read", "write"] },
+      },
+    });
+    expect(granted.config.env.DEV_BOOTSTRAP).toEqual({
+      type: "json",
+      value: {
+        graphs: ["audit-log", "release-assistant"],
+        seed: {},
+      },
+    });
+
+    // autoCreateGraphs: false disables automatic grant graph creation
+    const disabled = devInstance({
+      name: "dev-db",
+      grants: { app: { "release-assistant": ["read", "write"] } },
+      autoCreateGraphs: false,
+    });
+    expect(disabled.config.env.DEV_BOOTSTRAP).toBeUndefined();
+
+    // seed facts (including typed JS values like bigint/Date) normalize to JSON FactDrafts
+    const seeded = devInstance({
+      name: "dev-db",
+      grants: { app: { "release-assistant": ["read", "write"] } },
+      seed: {
+        "release-assistant": [
+          { source: "seed:dev", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Ship v0.12" } },
+          { source: "seed:dev", entity: "app:task:1", field: "app:task:points", value: { type: "number", value: 42n } },
+        ],
+        "extra-graph": [],
+      },
+    });
+    expect(seeded.config.env.DEV_BOOTSTRAP).toEqual({
+      type: "json",
+      value: {
+        graphs: ["extra-graph", "release-assistant"],
+        seed: {
+          "release-assistant": [
+            { source: "seed:dev", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Ship v0.12" }, retraction: false },
+            { source: "seed:dev", entity: "app:task:1", field: "app:task:points", value: { type: "number", value: "42" }, retraction: false },
+          ],
+        },
+      },
+    });
+
+    // fatedbWorker forwards DEV_BOOTSTRAP to Miniflare bindings
+    const mfWorker = fatedbWorker({
+      name: "test-db",
+      grants: { app: { "release-assistant": ["read", "write"] } },
+      seed: {
+        "release-assistant": [
+          { source: "seed:test", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Test" } },
+        ],
+      },
+    });
+    expect(mfWorker.bindings["DEV_BOOTSTRAP"]).toEqual({
+      graphs: ["release-assistant"],
+      seed: {
+        "release-assistant": [
+          { source: "seed:test", entity: "app:task:1", field: "app:task:title", value: { type: "text", value: "Test" }, retraction: false },
+        ],
+      },
+    });
+
+    // Invalid graph ID or invalid seed fact fails fast at config load time
+    assert.throws(
+      () => devInstance({ name: "dev-db", seed: { "INVALID GRAPH": [] } }),
+      RangeError,
+    );
+    assert.throws(
+      () => devInstance({
+        name: "dev-db",
+        seed: { "release-assistant": [{ source: "", entity: "e", field: "f", value: { type: "text", value: "x" } }] },
+      }),
+      RangeError,
+    );
   });
 
   test("cf build omits all dev proxy code and dev console bindings from production output", () => {
