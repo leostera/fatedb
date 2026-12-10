@@ -24,11 +24,11 @@
     "esbuild": "0.28.2",
     "fast-check": "^4.11.0",
     "miniflare": "5.20261006.1-alpha",
-    "spock-cli": "^0.13.0",
+    "spock-cli": "^0.15.0",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "4.1.7",
-    "vitest-spock": "^0.13.0"
+    "vitest-spock": "^0.15.0"
   },
   "scripts": {
     "dev": "bun run --cwd examples/quickstart dev",
@@ -40,7 +40,7 @@
     "test:battery": "bun run specs:check && bun run typecheck && bun run build:examples && vitest run --config vitest.config.ts",
     "test": "bun run test:battery",
     "check": "bun run test:battery",
-    "specs:check": "spock test specs",
+    "specs:check": "spock check specs",
     "specs:prove": "sh specs/prove.sh",
     "formal:check": "cd formal && lake build && lake env leanchecker FateDB",
     "semguard:check": "semguard check"

@@ -33,7 +33,7 @@ jobs:
       - name: Install workspace dependencies
         run: bun install --frozen-lockfile
 
-      - name: Check Spock specs (spock 0.13)
+      - name: Check Spock specs (spock 0.15.0)
         run: bun run specs:check
 
       - name: Prove Spock specs inductively with Z3
