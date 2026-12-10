@@ -191,6 +191,13 @@ model fixed {
     deadlock = false;
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: bounded partial-epoch handoff returns the truncated epoch instead of prevEpoch.
 model partial_epoch_advances_watermark {
     ..fixed;

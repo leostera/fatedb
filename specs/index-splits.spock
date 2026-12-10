@@ -252,6 +252,13 @@ model fixed {
     fairness = [weakly_fair(State::adopt_and_drop), weakly_fair(State::s1_report)];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: root.report mutates in-memory shards before SQLite succeeds.
 model root_mutates_before_sql {
     ..fixed;

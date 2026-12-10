@@ -110,6 +110,13 @@ model fixed {
     invariants = [State::memory_matches_storage, State::batch_is_all_or_nothing];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 model partial_group_commit {
     ..fixed;
     const ATOMIC_BATCH = false;

@@ -254,6 +254,13 @@ model fixed_history_and_ctl {
     properties = [State::served_v2_follows_publish, State::cache_always_recoverable];
 }
 
+// Induction proves safety only; fixed_history_and_ctl retains its bounded liveness/deadlock checks.
+model proof_fixed_history_and_ctl {
+    ..fixed_history_and_ctl;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: trusting Cache API's 300 s TTL without enforcing `x-fatedb-read-at` serves a stale
 // manifest to a default 1 s reader.
 model blind_ttl_serves_stale {

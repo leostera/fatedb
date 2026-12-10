@@ -120,6 +120,13 @@ model fixed {
     invariants = [State::no_duplicate_within_window, State::era_publish_bounds_p0];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Old code: era.at was stamped when pending was created, not when published.
 model stale_era_at_skips_claim {
     ..fixed;

@@ -179,11 +179,20 @@ model fixed {
     ];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: R2 exporter reads facts at batch.watermark instead of latest manifest, clobbering v2 with v1.
 model r2_writes_stale_snapshot {
     ..fixed;
     const R2_READS_LATEST = false;
     invariants = [State::r2_never_regresses];
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::r2_never_regresses);
 }
 

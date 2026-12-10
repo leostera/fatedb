@@ -177,9 +177,23 @@ model fixed_dlq_enabled {
     deadlock = false;
 }
 
+// Induction proves safety only; fixed_dlq_enabled retains its bounded liveness/deadlock checks.
+model proof_fixed_dlq_enabled {
+    ..fixed_dlq_enabled;
+    properties = [];
+    deadlock = false;
+}
+
 model fixed_dlq_disabled {
     ..fixed_dlq_enabled;
     const DLQ_ENABLED = false;
+}
+
+// Induction proves safety only; fixed_dlq_disabled retains its bounded liveness/deadlock checks.
+model proof_fixed_dlq_disabled {
+    ..fixed_dlq_disabled;
+    properties = [];
+    deadlock = false;
 }
 
 // Bug 1: deleting pending batch when entering Error state (DLQ disabled) silently loses it.

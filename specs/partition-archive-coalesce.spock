@@ -160,6 +160,13 @@ model fixed_history_and_ctl {
     properties = [State::delete_follows_archive, State::trim_always_reachable];
 }
 
+// Induction proves safety only; fixed_history_and_ctl retains its bounded liveness/deadlock checks.
+model proof_fixed_history_and_ctl {
+    ..fixed_history_and_ctl;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: deleting rows past tokenWindowMs while deferring the coalesced R2 PUT loses log rows.
 model delete_before_put {
     ..fixed;

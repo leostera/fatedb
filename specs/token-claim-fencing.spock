@@ -122,6 +122,13 @@ model fixed {
     deadlock = false;
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1 (`movedTokensAreClaimed`): p1 stores without claiming from p0, creating duplicates on both p0 and p1.
 model skips_claim_from_earlier_home {
     ..fixed;

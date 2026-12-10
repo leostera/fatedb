@@ -145,6 +145,13 @@ model fixed {
     invariants = [State::r2_watermark_monotonic];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 model overwrites_r2_watermark {
     ..fixed;
     const SYNC_R2_ON_BOOT = false;

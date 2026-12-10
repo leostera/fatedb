@@ -194,6 +194,13 @@ model fixed_fast_wake {
     fairness = [weakly_fair(State::shard_tick), weakly_fair(State::root_publish), weakly_fair(State::part_alarm_tick)];
 }
 
+// Induction proves safety only; fixed_fast_wake retains its bounded liveness/deadlock checks.
+model proof_fixed_fast_wake {
+    ..fixed_fast_wake;
+    properties = [];
+    deadlock = false;
+}
+
 // Fault-tolerant safety + liveness with dropped wake RPCs: proves partition alarm catches up.
 model fixed_fault_tolerant {
     const MAX_EPOCH = 3;
@@ -207,11 +214,20 @@ model fixed_fault_tolerant {
     fairness = [weakly_fair(State::shard_tick), weakly_fair(State::root_publish), weakly_fair(State::part_alarm_tick)];
 }
 
+// Induction proves safety only; fixed_fault_tolerant retains its bounded liveness/deadlock checks.
+model proof_fixed_fault_tolerant {
+    ..fixed_fault_tolerant;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: root keeps its start throttle after publishing a manifest, so write 2 leaves the shard asleep!
 model throttled_after_manifest {
     ..fixed_fast_wake;
     const UNTHROTTLE_AFTER_MANIFEST = false;
     invariants = [State::fast_wake_ready];
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::fast_wake_ready);
 }
 
@@ -221,5 +237,7 @@ model drops_partition_alarm {
     const KEEP_PART_ALARM = false;
     const FAULTS = 1;
     invariants = [State::never_stranded];
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::never_stranded);
 }

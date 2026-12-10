@@ -138,6 +138,13 @@ model fixed {
     fairness = [weakly_fair(State::expire_window), weakly_fair(State::alarm_ok)];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: alarm() does not await setAlarm(), so a refused setAlarm() drops the alarm permanently.
 model unawaited_set_alarm {
     ..fixed;

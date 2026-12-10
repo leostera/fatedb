@@ -198,6 +198,13 @@ model fixed {
     deadlock = false;
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1 (real bug caught in v0.5.0!): querying logHead(sinceEpoch) instead of logHead(sinceEpoch - 1)
 // skips seq=1 when seq=1 straddles `since` inside the same 50ms epoch, dropping txB!
 model log_head_uses_since_epoch {

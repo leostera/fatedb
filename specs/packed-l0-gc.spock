@@ -211,6 +211,13 @@ model fixed_history_and_ctl {
     properties = [State::delete_follows_all_graced, State::packed_always_reclaimable];
 }
 
+// Induction proves safety only; fixed_history_and_ctl retains its bounded liveness/deadlock checks.
+model proof_fixed_history_and_ctl {
+    ..fixed_history_and_ctl;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: deleteRetired() deletes the packed L0 object as soon as one bucket's row passes grace,
 // while another bucket on the same shard still points at it.
 model premature_r2_delete {

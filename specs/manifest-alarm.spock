@@ -166,12 +166,21 @@ model fixed {
     fairness = [weakly_fair(State::tick), weakly_fair(State::report), weakly_fair(State::fire), weakly_fair(State::written)];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // As before the fix: a report while the alarm runs, at the tick it was due, sets just that time.
 model reports_set_the_running_alarm {
     ..fixed;
     const FAULTS = 0;
     const RUNNING_ALARM_SETS_NEXT = false;
     invariants = [State::belief_matches_storage, State::published_is_reported];
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::belief_matches_storage);
 }
 
@@ -179,5 +188,7 @@ model reports_set_the_running_alarm {
 model remembers_refused_alarms {
     ..fixed;
     const FORGETS_REFUSED_ALARMS = false;
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::belief_matches_storage);
 }

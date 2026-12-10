@@ -132,12 +132,21 @@ impl State {
     }
 }
 
-model fixed {
+// Invariant-only induction scope. The positive model below restores terminal/deadlock
+// and temporal requirements, which must still pass bounded checking.
+model proof_fixed {
     const KEEP_TOMBSTONE_PARTIAL = true;
     const RESPECT_GRAPH_WM = true;
     init = State::init;
     next = State::next;
     invariants = [State::snapshot_exact, State::segment_shapes];
+    properties = [];
+    deadlock = false;
+}
+
+model fixed {
+    ..proof_fixed;
+    deadlock = true;
     terminal = State::is_done;
 }
 

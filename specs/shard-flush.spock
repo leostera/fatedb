@@ -100,11 +100,20 @@ model fixed {
     fairness = [weakly_fair(State::flush), weakly_fair(State::publish)];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // As before the fix: the flush takes its watermark before the transaction commits.
 model takes_the_watermark_first {
     ..fixed;
     const FAULTS = 1;
     const TAKES_AFTER_COMMIT = false;
     invariants = [State::readers_see_every_fact];
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::readers_see_every_fact);
 }

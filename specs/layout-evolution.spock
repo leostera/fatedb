@@ -161,6 +161,13 @@ model fixed {
     deadlock = false;
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: allowing a shard split while a growth is pending lets publishGrowth overwrite root_shards.
 model split_during_pending_growth {
     ..fixed;

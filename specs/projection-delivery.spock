@@ -287,6 +287,13 @@ model fixed {
     ];
 }
 
+// Induction proves safety only; fixed retains its bounded liveness/deadlock checks.
+model proof_fixed {
+    ..fixed;
+    properties = [];
+    deadlock = false;
+}
+
 // Bug 1: listing R2 chunks with startAfter=last_seq skips chunk [1..2] after row 1 was read from SQLite.
 model list_from_seq_skips_chunk {
     ..fixed;
@@ -300,6 +307,8 @@ model advance_cursor_before_persist {
     ..fixed;
     const ATOMIC_ENQUEUE = false;
     const FAULTS = 1;
+    // This safety counterexample stops before temporal checking; fixed retains liveness.
+    properties = [];
     expect = invariant(State::no_lost_rows);
 }
 
