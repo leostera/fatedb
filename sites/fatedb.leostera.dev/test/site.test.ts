@@ -1,10 +1,19 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AGENTS, CREATE_CMD, HERO_NODES, LINKS, ONBOARD_PROMPT, SCREENS, USE_CASES } from "../src/content.ts";
+import {
+  AGENTS,
+  CREATE_CMD,
+  DIFF_GROUPS,
+  FAQ_ITEMS,
+  LINKS,
+  ONBOARD_PROMPT,
+  SCREENS,
+  USE_CASES,
+} from "../src/content.ts";
 import { esc, renderBody } from "../src/render.ts";
 
 describe("fatedb.leostera.dev", () => {
-  it("ships a 404 page, setup.md playbook, llms.txt reference, agent logos, and control plane screenshots", () => {
+  it("ships a 404 page, setup.md playbook, llms.txt reference, paper.pdf, Emerald Loom mark, agent logos, and control plane screenshots", () => {
     expect(readFileSync(new URL("../public/404.html", import.meta.url), "utf8")).toContain('href="/"');
     const setupMd = readFileSync(new URL("../public/setup.md", import.meta.url), "utf8");
     expect(setupMd).toContain("Database instance name");
@@ -21,8 +30,11 @@ describe("fatedb.leostera.dev", () => {
     expect(llmsTxt).toContain("SCHEMA");
     expect(llmsTxt).toContain("/setup.md");
 
+    const logoSvg = readFileSync(new URL("../public/fatedb.svg", import.meta.url), "utf8");
+    expect(logoSvg).toContain("#066B4F");
+    expect(logoSvg).toContain("#46F0B4");
+
     expect(existsSync(new URL("../public/paper.pdf", import.meta.url))).toBe(true);
-    expect(existsSync(new URL("../public/screens/schema.png", import.meta.url))).toBe(true);
     for (const agent of AGENTS) {
       expect(existsSync(new URL(`../public/logos/${agent}.svg`, import.meta.url))).toBe(true);
     }
@@ -40,11 +52,10 @@ describe("fatedb.leostera.dev", () => {
     }
   });
 
-  it("renders the hero graph, 5 narrative acts in order, control plane screens, use cases, and minimal footer", () => {
+  it("renders all 3 surfaces and editorial sections in order with zero storage jargon or inline styles", () => {
     const html = renderBody();
-    expect(html).toContain("a cloudflare-native graph database for agentic scale");
-    expect(html).toContain("agent memory system, media catalog, or code analysis tool");
-    expect(html).toContain("Onboard your agent to fatedb");
+    expect(html).toContain("The graph database");
+    expect(html).toContain("for every agent");
     expect(html).not.toContain('href="/setup.md"');
     expect(html).toContain('href="/paper.pdf"');
     expect(html).toContain('href="/llms.txt"');
@@ -52,25 +63,39 @@ describe("fatedb.leostera.dev", () => {
     expect(html).toContain(esc(ONBOARD_PROMPT));
     expect(html).toContain(CREATE_CMD);
     expect(html).toContain('built with &lt;3 by <a href="https://x.com/leostera" target="_blank" rel="noopener noreferrer">@leostera</a> at <a href="https://x.com/cloudflare" target="_blank" rel="noopener noreferrer">@cloudflare</a>');
-    expect(html).not.toContain("Verified before it ships");
 
-    for (const node of HERO_NODES) {
-      expect(html).toContain(esc(node.label));
-    }
-
-    const chapters = [
-      "Built for Agentic Scale on Cloudflare",
-      "Start with facts, or define a schema upfront. Query in Datalog.",
-      "React to every graph change. Build real-time data systems.",
-      "Single-digit ms queries at 8,000 q/s. Nearly 100k writes/s.",
-      "What you can build with it.",
+    const sections = [
+      "The graph database",
+      "FateDB on Cloudflare.",
+      "Single-digit ms at 8,000&nbsp;q/s.",
+      "FateDB scales up with it.",
+      "One graph engine.",
+      "What makes FateDB different",
+      "What teams build on FateDB.",
+      "Five surfaces, one Worker.",
+      "Proved with math.",
+      "Your questions,<br/>answered",
+      "Deploy your first graph in 10&nbsp;seconds.",
     ];
     let prev = -1;
-    for (const heading of chapters) {
+    for (const heading of sections) {
       const idx = html.indexOf(heading, prev + 1);
-      expect(idx, `expected chapter "${heading}"`).toBeGreaterThan(prev);
+      expect(idx, `expected section "${heading}"`).toBeGreaterThan(prev);
       prev = idx;
     }
+
+    for (const group of DIFF_GROUPS) {
+      expect(html).toContain(esc(group.label));
+    }
+    for (const uc of USE_CASES) {
+      expect(html).toContain(esc(uc.title));
+    }
+    for (const faq of FAQ_ITEMS) {
+      expect(html).toContain(esc(faq.question));
+    }
+
+    // Strict CSP safety: zero inline style= attributes in prerendered HTML
+    expect(html).not.toMatch(/\sstyle="/i);
 
     // Keep storage implementation details off the public product landing page
     expect(html.toLowerCase()).not.toContain("watermark");
@@ -80,10 +105,6 @@ describe("fatedb.leostera.dev", () => {
     expect(html).not.toContain("DO + R2");
     expect(html).toContain("onepiece.leostera.dev");
     expect(html).toContain("Replay");
-
-    for (const uc of USE_CASES) {
-      expect(html).toContain(esc(uc.title));
-    }
   });
 
   it("enforces a strict same-origin CSP without blocking site scripts", () => {

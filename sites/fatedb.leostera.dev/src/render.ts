@@ -2,665 +2,683 @@ import {
   AGENTS,
   CREATE_CMD,
   DEPLOY_RECORDING,
-  GRAPH_CODE,
-  GRAPH_SUBS,
-  HERO_EDGES,
-  HERO_NODES,
-  INFERRED_SCHEMA,
-  INFRA_GRANTS_CODE,
-  INFRA_SUBS,
+  DIFF_GROUPS,
+  FAQ_ITEMS,
+  HERO_PROOFS_CLOUDFLARE,
+  HERO_PROOFS_GRAPH,
   LINKS,
+  MANIFESTO_LINES,
   ONBOARD_PROMPT,
   PERF_SHAPES,
-  PERF_STATS,
   PERF_THROUGHPUT,
-  PROJECTION_CODE,
-  PROJECTION_SUBS,
+  PROOF_STATS,
+  SCALE_STAGES,
   SCREENS,
-  UPFRONT_SCHEMA_CODE,
   USE_CASES,
-  type HeroGraphNode,
-  type SubFeature,
+  VITE_DEV_CMD,
+  type HeroProof,
 } from "./content.ts";
 
-export function esc(text: string): string {
-  return text
+export function esc(value: string): string {
+  return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
 }
 
-/** Lightweight, zero-dependency syntax painter for TS/Datalog/shell snippets. */
-export function paintCode(source: string): string {
-  return source
-    .split("\n")
-    .map((line) => paintLine(line))
-    .join("\n");
+function renderMark(className = "brand-mark"): string {
+  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M9.1 6.5H14.9M6.5 9.1V14.9M8.5 15.6L15.6 8.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="6.5" cy="6.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
+    <circle cx="17.5" cy="6.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
+    <circle cx="6.5" cy="17.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
+  </svg>`;
 }
 
-function paintLine(line: string): string {
-  const trimmed = line.trimStart();
-  if (trimmed.startsWith("//") || trimmed.startsWith("#")) {
-    return `<span class="tok-com">${esc(line)}</span>`;
-  }
-  if (trimmed.startsWith("$ ")) {
-    const idx = line.indexOf("$ ");
-    return `${esc(line.slice(0, idx))}<span class="tok-prompt">$</span> <span class="tok-cmd">${esc(line.slice(idx + 2))}</span>`;
-  }
+function renderHeroConstellation(): string {
+  // Subtle geometric dot-matrix edge/graph lattice echoing SurrealDB's Earth field,
+  // tailored to FateDB's edge knowledge graph (zero inline styles).
+  const nodes: ReadonlyArray<readonly [number, number, string, boolean]> = [
+    [120, 74, "LHR · 6 ms", true],
+    [290, 128, "FRA · 7 ms", false],
+    [195, 224, "SJC · 6 ms", true],
+    [390, 206, "NRT · 7 ms", false],
+    [280, 318, "IAD · 6 ms", false],
+    [438, 102, "SIN · 7 ms", false],
+  ];
+  const edges: ReadonlyArray<readonly [number, number]> = [
+    [0, 1],
+    [0, 2],
+    [1, 2],
+    [1, 3],
+    [2, 4],
+    [3, 4],
+    [1, 5],
+    [3, 5],
+  ];
 
-  let out = "";
-  let i = 0;
-  while (i < line.length) {
-    const ch = line.charAt(i);
-    if (ch === "/" && line.charAt(i + 1) === "/") {
-      out += `<span class="tok-com">${esc(line.slice(i))}</span>`;
-      break;
-    }
-    if (ch === '"' || ch === "'" || ch === "`") {
-      let j = i + 1;
-      while (j < line.length && line.charAt(j) !== ch) {
-        if (line.charAt(j) === "\\") j += 2;
-        else j += 1;
-      }
-      const end = j < line.length ? j + 1 : line.length;
-      out += `<span class="tok-str">${esc(line.slice(i, end))}</span>`;
-      i = end;
-      continue;
-    }
-    if (/[A-Za-z_]/.test(ch)) {
-      let j = i + 1;
-      while (j < line.length && /[A-Za-z0-9_:-]/.test(line.charAt(j))) j += 1;
-      const word = line.slice(i, j);
-      if (word.includes(":") && !word.endsWith(":")) {
-        out += `<span class="tok-pred">${esc(word)}</span>`;
-      } else if (KEYWORDS.has(word)) {
-        out += `<span class="tok-kw">${esc(word)}</span>`;
-      } else if (/^[A-Z][A-Za-z0-9_]*$/.test(word)) {
-        out += `<span class="tok-var">${esc(word)}</span>`;
-      } else {
-        out += esc(word);
-      }
-      i = j;
-      continue;
-    }
-    if (/[0-9]/.test(ch)) {
-      let j = i + 1;
-      while (j < line.length && /[0-9._]/.test(line.charAt(j))) j += 1;
-      out += `<span class="tok-num">${esc(line.slice(i, j))}</span>`;
-      i = j;
-      continue;
-    }
-    out += esc(ch);
-    i += 1;
-  }
-  return out;
-}
-
-const KEYWORDS = new Set([
-  "await",
-  "const",
-  "default",
-  "export",
-  "import",
-  "from",
-  "using",
-  "return",
-  "true",
-  "false",
-]);
-
-function renderThroughputChart(): string {
-  const width = 520;
-  const height = 264;
-  const padL = 44;
-  const padR = 20;
-  const padT = 22;
-  const padB = 38;
-  const plotW = width - padL - padR;
-  const plotH = height - padT - padB;
-  const maxY = 200;
-
-  const xAt = (i: number): number =>
-    padL + (PERF_THROUGHPUT.length > 1 ? (i / (PERF_THROUGHPUT.length - 1)) * plotW : 0);
-  const yAt = (ms: number): number => padT + plotH - (Math.min(ms, maxY) / maxY) * plotH;
-
-  const yTicks = [0, 50, 100, 150, 200];
-  const gridLines = yTicks
-    .map((tick) => {
-      const y = yAt(tick).toFixed(1);
-      return `          <line class="ch-grid" x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" />
-          <text class="ch-axis" x="${padL - 8}" y="${(yAt(tick) + 3.5).toFixed(1)}" text-anchor="end">${tick}ms</text>`;
+  const edgeSvg = edges
+    .map(([a, b]) => {
+      const from = nodes[a];
+      const to = nodes[b];
+      if (!from || !to) return "";
+      return `<line class="constellation-edge" x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}"/>`;
     })
-    .join("\n");
+    .join("");
 
-  const xLabels = PERF_THROUGHPUT.map((pt, i) => {
-    const x = xAt(i).toFixed(1);
-    return `          <text class="ch-axis" x="${x}" y="${height - 14}" text-anchor="middle">${esc(pt.label)}</text>`;
-  }).join("\n");
-
-  const linePath = (pick: (p: (typeof PERF_THROUGHPUT)[number]) => number): string =>
-    PERF_THROUGHPUT.map((pt, i) => `${i === 0 ? "M" : "L"} ${xAt(i).toFixed(1)} ${yAt(pick(pt)).toFixed(1)}`).join(" ");
-
-  const areaPath = `${linePath((p) => p.p50)} L ${xAt(PERF_THROUGHPUT.length - 1).toFixed(1)} ${yAt(0).toFixed(1)} L ${xAt(0).toFixed(1)} ${yAt(0).toFixed(1)} Z`;
-
-  const dots = (
-    pick: (p: (typeof PERF_THROUGHPUT)[number]) => number,
-    cls: string,
-    showVal: boolean,
-  ): string =>
-    PERF_THROUGHPUT.map((pt, i) => {
-      const x = xAt(i).toFixed(1);
-      const y = yAt(pick(pt));
-      const valLabel = showVal
-        ? `<text class="ch-val ${cls}-txt" x="${x}" y="${(y - 9).toFixed(1)}" text-anchor="middle">${pick(pt)}ms</text>`
-        : "";
-      return `          <circle class="ch-dot ${cls}" cx="${x}" cy="${y.toFixed(1)}" r="4" />${valLabel}`;
-    }).join("\n");
-
-  return `<figure class="panel chart-panel">
-      <div class="chrome chart-chrome">
-        <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i><span>query latency vs throughput (1.56M facts)</span></div>
-        <div class="ch-legend" aria-hidden="true">
-          <span class="leg-p50">p50</span>
-          <span class="leg-p95">p95</span>
-          <span class="leg-p99">p99</span>
-        </div>
-      </div>
-      <div class="chart-body">
-        <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Query latency stays at 6 to 7 milliseconds median from 250 to 8,000 queries per second on a 1.56 million fact graph">
-          <defs>
-            <linearGradient id="p50-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#c4b0ff" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="#c4b0ff" stop-opacity="0" />
-            </linearGradient>
-          </defs>
-${gridLines}
-${xLabels}
-          <text class="ch-axis-title" x="${padL + plotW / 2}" y="${height - 1}" text-anchor="middle">queries / second</text>
-          <path d="${areaPath}" fill="url(#p50-fill)" />
-          <path class="ch-line ch-p99" d="${linePath((p) => p.p99)}" />
-          <path class="ch-line ch-p95" d="${linePath((p) => p.p95)}" />
-          <path class="ch-line ch-p50" d="${linePath((p) => p.p50)}" />
-${dots((p) => p.p99, "ch-p99", true)}
-${dots((p) => p.p95, "ch-p95", false)}
-${dots((p) => p.p50, "ch-p50", true)}
-        </svg>
-        <p class="chart-note">Mixed 2k q/s + 2k writes/s: read p50 <strong>8 ms</strong> · write p99 <strong>97 ms</strong> · 0 errors.</p>
-      </div>
-    </figure>`;
-}
-
-function renderQueryShapesChart(): string {
-  const width = 520;
-  const rowH = 34;
-  const padT = 18;
-  const padB = 34;
-  const padL = 136;
-  const padR = 72;
-  const height = padT + PERF_SHAPES.length * rowH + padB;
-  const plotW = width - padL - padR;
-  const maxX = 200;
-
-  const xAt = (ms: number): number => padL + (Math.min(ms, maxX) / maxX) * plotW;
-
-  const ticks = [0, 50, 100, 150, 200];
-  const grid = ticks
-    .map((t) => {
-      const x = xAt(t).toFixed(1);
-      return `          <line class="ch-grid" x1="${x}" y1="${padT}" x2="${x}" y2="${height - padB}" />
-          <text class="ch-axis" x="${x}" y="${height - 14}" text-anchor="middle">${t}ms</text>`;
+  const nodeSvg = nodes
+    .map(([x, y, tag, highlight]) => {
+      const cls = highlight ? "constellation-node is-accent" : "constellation-node";
+      return `<g class="${cls}">
+        <circle class="constellation-halo" cx="${x}" cy="${y}" r="${highlight ? 14 : 10}"/>
+        <circle class="constellation-dot" cx="${x}" cy="${y}" r="${highlight ? 4.5 : 3.5}"/>
+        <rect class="constellation-pill" x="${x + 10}" y="${y - 11}" width="78" height="20" rx="4"/>
+        <text class="constellation-label" x="${x + 17}" y="${y + 3}">${esc(tag)}</text>
+      </g>`;
     })
-    .join("\n");
+    .join("");
 
-  const rows = PERF_SHAPES.map((s, i) => {
-    const cy = padT + i * rowH + rowH / 2;
-    const x0 = xAt(0).toFixed(1);
-    const x50 = xAt(s.p50).toFixed(1);
-    const x95 = xAt(s.p95).toFixed(1);
-    const x99 = xAt(s.p99).toFixed(1);
-    return `          <g class="sh-row">
-            <text class="sh-label" x="${padL - 10}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end">${esc(s.label)}</text>
-            <line class="sh-whisker" x1="${x0}" y1="${cy.toFixed(1)}" x2="${x99}" y2="${cy.toFixed(1)}" />
-            <line class="sh-p95-bar" x1="${x0}" y1="${cy.toFixed(1)}" x2="${x95}" y2="${cy.toFixed(1)}" />
-            <circle class="ch-dot ch-p99" cx="${x99}" cy="${cy.toFixed(1)}" r="3" />
-            <circle class="ch-dot ch-p50" cx="${x50}" cy="${cy.toFixed(1)}" r="4.5" />
-            <text class="sh-num" x="${width - 10}" y="${(cy + 3.5).toFixed(1)}" text-anchor="end">${s.p50} / ${s.p99}ms</text>
-          </g>`;
-  }).join("\n");
-
-  return `<figure class="panel chart-panel">
-      <div class="chrome chart-chrome">
-        <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i><span>latency by Datalog query shape @ 8,000 q/s</span></div>
-        <span class="sh-colhead" aria-hidden="true">p50 / p99</span>
-      </div>
-      <div class="chart-body">
-        <svg class="chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Datalog query latency by shape at 8,000 queries per second ranging from 4 milliseconds median for joins and prefix search to 23 milliseconds for two-hop traversals">
-${grid}
-${rows}
-        </svg>
-        <p class="chart-note">Measured on Cloudflare (1.56M facts, 1,612 verified queries, 0 wrong answers).</p>
-      </div>
-    </figure>`;
+  return `<svg class="hero-constellation" viewBox="0 0 540 380" fill="none" aria-hidden="true">
+    ${edgeSvg}
+    ${nodeSvg}
+  </svg>`;
 }
 
-function renderPerfStats(): string {
-  const items = PERF_STATS.map(
-    (s) => `        <div class="perf-stat">
-          <div class="perf-val">${esc(s.value)}</div>
-          <div class="perf-label">${esc(s.label)}</div>
-          <p class="perf-detail">${esc(s.detail)}</p>
-        </div>`,
-  ).join("\n");
-  return `      <div class="perf-stats">
-${items}
-      </div>`;
+function renderProofStrip(proofs: readonly HeroProof[]): string {
+  return `<div class="hero-proofs">
+    ${proofs
+      .map(
+        (p) => `<p class="hero-proof"><strong>${esc(p.lead)}</strong> ${esc(p.body)}</p>`,
+      )
+      .join("")}
+  </div>`;
 }
 
-function renderSubGrid(items: readonly SubFeature[]): string {
-  const cells = items
-    .map(
-      (item) => `      <div class="sub-item">
-        <h3>${esc(item.title)}</h3>
-        <p>${esc(item.body)}</p>
-      </div>`,
-    )
-    .join("\n");
-  return `    <div class="sub-grid">
-${cells}
-    </div>`;
-}
-
-function renderCodeWindow(title: string, code: string): string {
-  return `<figure class="panel">
-      <div class="chrome" aria-hidden="true"><i></i><i></i><i></i><span>${esc(title)}</span></div>
-      <pre><code>${paintCode(code)}</code></pre>
-    </figure>`;
-}
-
-function renderTerminalRecording(): string {
+function renderDeployTerminal(): string {
   const lines = DEPLOY_RECORDING.map((frame, i) => {
-    if (frame.kind === "blank") {
-      return `<span class="rec-line rec-blank" data-delay="${frame.delayMs}" data-idx="${i}">\n</span>`;
-    }
-    const content =
-      frame.kind === "cmd"
-        ? `<span class="tok-prompt">$</span> <span class="tok-cmd">${esc(frame.text.slice(2))}</span>`
-        : esc(frame.text);
-    return `<span class="rec-line rec-${frame.kind}" data-delay="${frame.delayMs}" data-idx="${i}">${content}\n</span>`;
+    const cls = `rec-line rec-${frame.kind}`;
+    const text = frame.kind === "blank" ? "&nbsp;" : esc(frame.text);
+    return `<div class="${cls}" data-delay="${frame.delayMs}" data-index="${i}">${text}</div>`;
   }).join("");
 
-  return `<figure class="panel rec-panel" data-recording>
-      <div class="chrome rec-chrome">
-        <div class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i><span>onepiece-db — deploy</span></div>
-        <button type="button" class="rec-replay" data-replay aria-label="Replay terminal recording">Replay</button>
-      </div>
-      <pre class="rec-pre"><code>${lines}<span class="rec-cursor" aria-hidden="true"></span></code></pre>
-    </figure>`;
+  return `<div class="hero-terminal" data-recording>
+    <div class="hero-terminal-bar">
+      <span class="hero-terminal-title">onepiece-db — real Cloudflare deploy</span>
+      <button type="button" class="hero-terminal-replay" data-replay>Replay</button>
+    </div>
+    <div class="hero-terminal-body" aria-live="off">${lines}</div>
+  </div>`;
 }
 
-function renderHeroGraph(): string {
-  const byId = new Map<string, HeroGraphNode>();
-  for (const n of HERO_NODES) byId.set(n.id, n);
-
-  const edgeSvg = HERO_EDGES.map((edge) => {
-    const a = byId.get(edge.from);
-    const b = byId.get(edge.to);
-    if (!a || !b) return "";
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2 + (edge.curve ?? 0);
-    const isSteep = Math.abs(b.x - a.x) < 120;
-    const lx = Math.round(0.25 * a.x + 0.5 * mx + 0.25 * b.x) + (isSteep ? 36 : 0);
-    const ly = Math.round(0.25 * a.y + 0.5 * my + 0.25 * b.y) - (isSteep ? 0 : 8);
-    return `      <g class="g-edge" data-from="${esc(edge.from)}" data-to="${esc(edge.to)}">
-        <path d="M ${a.x} ${a.y} Q ${mx} ${my} ${b.x} ${b.y}" />
-        <text x="${lx}" y="${ly}" text-anchor="middle">${esc(edge.label)}</text>
-      </g>`;
-  }).join("\n");
-
-  const nodeSvg = HERO_NODES.map((node) => {
-    const w = Math.max(134, node.label.length * 8.6 + 34);
-    const x = Math.round(node.x - w / 2);
-    const y = Math.round(node.y - 24);
-    const active = node.accent === true;
-    return `      <g class="g-node${active ? " is-active" : ""}" data-node="${esc(node.id)}" tabindex="0" role="button" aria-pressed="${String(active)}" aria-label="Inspect facts for ${esc(node.label)}">
-        <rect x="${x}" y="${y}" width="${w}" height="48" rx="12" />
-        <text class="g-kind" x="${node.x}" y="${y + 18}" text-anchor="middle">${esc(node.kind)}</text>
-        <text class="g-label" x="${node.x}" y="${y + 36}" text-anchor="middle">${esc(node.label)}</text>
-      </g>`;
-  }).join("\n");
-
-  const factPanels = HERO_NODES.map((node) => {
-    const active = node.accent === true;
-    const lines = node.facts.map((f) => `<code>${esc(f)}</code>`).join("");
-    return `      <div class="g-inspector-body" data-facts="${esc(node.id)}"${active ? "" : " hidden"}>
-        <span class="g-inspector-tag">${esc(node.label)}</span>
-        <div class="g-inspector-facts">${lines}</div>
-      </div>`;
-  }).join("\n");
-
-  return `<figure class="hero-stage" aria-label="Interactive FateDB knowledge graph">
-      <div class="graph-canvas">
-        <svg class="graph-svg" viewBox="0 0 1000 352" role="img" aria-label="Connected entities across agents, repositories, memory, modules, and projections">
-          <defs>
-            <pattern id="g-grid" width="32" height="32" patternUnits="userSpaceOnUse">
-              <circle cx="1" cy="1" r="1" fill="#2a2840" />
-            </pattern>
-            <radialGradient id="g-glow" cx="50%" cy="46%" r="52%">
-              <stop offset="0%" stop-color="#9d7bff" stop-opacity="0.18" />
-              <stop offset="100%" stop-color="#9d7bff" stop-opacity="0" />
-            </radialGradient>
-          </defs>
-          <rect width="1000" height="352" fill="url(#g-grid)" />
-          <rect width="1000" height="352" fill="url(#g-glow)" />
-${edgeSvg}
-${nodeSvg}
-        </svg>
-        <div class="g-inspector" aria-live="polite">
-${factPanels}
-        </div>
+function renderNav(): string {
+  return `<header class="site-nav">
+    <div class="container nav-inner">
+      <a class="nav-brand" href="#top" aria-label="FateDB home">
+        ${renderMark("brand-mark")}
+        <span class="brand-word">fatedb</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#engine">Engine</a>
+        <a href="#benchmarks">Benchmarks</a>
+        <a href="#platform">Platform</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-text-link" href="/paper.pdf">Paper</a>
+        <a class="nav-text-link" href="/llms.txt">llms.txt</a>
+        <a class="pill pill-outline" href="${esc(LINKS.github)}" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a class="pill pill-white" href="#get-started">Get started</a>
       </div>
-    </figure>`;
+    </div>
+  </header>`;
 }
 
-function renderSchemaPanel(): string {
-  const rows = INFERRED_SCHEMA.map(
-    (item) => `        <tr>
-          <td><code class="tok-pred">${esc(item.field)}</code></td>
-          <td><span class="type-pill">${esc(item.valueType)}</span></td>
-          <td><code class="schema-ex">${esc(item.example)}</code></td>
-        </tr>`,
-  ).join("\n");
-
-  return `<div class="schema-card" data-tablist>
-      <div class="schema-bar">
-        <div class="schema-tabs" role="tablist" aria-label="Schema modes">
-          <button type="button" role="tab" class="schema-tab" id="sc-tab-inferred" aria-controls="sc-panel-inferred" aria-selected="true" tabindex="0">Inferred live</button>
-          <button type="button" role="tab" class="schema-tab" id="sc-tab-upfront" aria-controls="sc-panel-upfront" aria-selected="false" tabindex="-1">Defined upfront</button>
-        </div>
-      </div>
-      <div class="schema-pane" role="tabpanel" id="sc-panel-inferred" aria-labelledby="sc-tab-inferred">
-        <p class="schema-note">Observed automatically from the facts you write — zero upfront DDL.</p>
-        <table class="schema-table">
-          <thead>
-            <tr><th>Field</th><th>Type</th><th>Seen value</th></tr>
-          </thead>
-          <tbody>
-${rows}
-          </tbody>
-        </table>
-        <div class="schema-result">
-          <span class="schema-result-label">Datalog result</span>
-          <pre><code>[{
-  Film:   "film:spirited-away",
-  Person: "person:miyazaki",
-  Title:  "Spirited Away"
-}]</code></pre>
-        </div>
-      </div>
-      <div class="schema-pane" role="tabpanel" id="sc-panel-upfront" aria-labelledby="sc-tab-upfront" hidden>
-        <p class="schema-note">Want explicit structure? Schemas are just facts too — declare classes, domains, and ranges upfront.</p>
-        <pre class="schema-code"><code>${paintCode(UPFRONT_SCHEMA_CODE)}</code></pre>
-      </div>
-    </div>`;
-}
-
-function renderAnimatedProjectionGraph(): string {
-  return `<div class="proj-canvas" aria-label="Animated projection flow: new facts stream through projections to Cloudflare Workers, Queues, R2 datasets, and downstream apps">
-      <svg class="proj-svg" viewBox="0 0 540 420" role="img" aria-label="New facts flow from the graph through projections to Workers, Queues, R2 datasets, and custom systems">
-        <defs>
-          <pattern id="p-grid" width="28" height="28" patternUnits="userSpaceOnUse">
-            <circle cx="1" cy="1" r="1" fill="#28263d" />
-          </pattern>
-          <radialGradient id="p-glow" cx="50%" cy="46%" r="54%">
-            <stop offset="0%" stop-color="#9d7bff" stop-opacity="0.2" />
-            <stop offset="100%" stop-color="#9d7bff" stop-opacity="0" />
-          </radialGradient>
-        </defs>
-        <rect width="540" height="420" fill="url(#p-grid)" />
-        <rect width="540" height="420" fill="url(#p-glow)" />
-
-        <!-- Base static tracks -->
-        <path class="p-track" d="M 154 84 C 188 84, 192 178, 212 194" />
-        <path class="p-track" d="M 154 202 C 182 202, 190 202, 212 202" />
-        <path class="p-track" d="M 154 320 C 188 320, 192 226, 212 210" />
-
-        <path class="p-track" d="M 358 188 C 384 166, 384 68, 408 68" />
-        <path class="p-track" d="M 358 198 C 384 192, 386 158, 408 158" />
-        <path class="p-track" d="M 358 208 C 384 214, 386 248, 408 248" />
-        <path class="p-track" d="M 358 218 C 384 240, 384 338, 408 338" />
-
-        <!-- Animated traveling fact pulses -->
-        <path class="p-pulse p-d1" d="M 154 84 C 188 84, 192 178, 212 194" />
-        <path class="p-pulse p-d2" d="M 154 202 C 182 202, 190 202, 212 202" />
-        <path class="p-pulse p-d3" d="M 154 320 C 188 320, 192 226, 212 210" />
-
-        <path class="p-pulse p-out p-d1" d="M 358 188 C 384 166, 384 68, 408 68" />
-        <path class="p-pulse p-out p-d2" d="M 358 198 C 384 192, 386 158, 408 158" />
-        <path class="p-pulse p-out p-d3" d="M 358 208 C 384 214, 386 248, 408 248" />
-        <path class="p-pulse p-out p-d4" d="M 358 218 C 384 240, 384 338, 408 338" />
-
-        <!-- Incoming facts -->
-        <g class="p-node">
-          <rect x="18" y="58" width="136" height="52" rx="11" />
-          <text class="p-kind" x="32" y="77">NEW FACT</text>
-          <text class="p-label" x="32" y="96">media:title</text>
-        </g>
-        <g class="p-node">
-          <rect x="18" y="176" width="136" height="52" rx="11" />
-          <text class="p-kind" x="32" y="195">NEW FACT</text>
-          <text class="p-label" x="32" y="214">media:rights</text>
-        </g>
-        <g class="p-node">
-          <rect x="18" y="294" width="136" height="52" rx="11" />
-          <text class="p-kind" x="32" y="313">RETRACTION</text>
-          <text class="p-label" x="32" y="332">media:draft</text>
-        </g>
-
-        <!-- Center projection hub -->
-        <g class="p-hub">
-          <rect x="210" y="156" width="150" height="92" rx="16" />
-          <text class="p-kind" x="285" y="182" text-anchor="middle">PROJECTIONS</text>
-          <text class="p-hub-title" x="285" y="205" text-anchor="middle">Filter &amp; Fan Out</text>
-          <text class="p-sub" x="285" y="226" text-anchor="middle">backfill · retries · DLQ</text>
-        </g>
-
-        <!-- Downstream targets (evenly spaced) -->
-        <g class="p-dest">
-          <rect x="408" y="40" width="116" height="56" rx="11" />
-          <text class="p-label" x="466" y="65" text-anchor="middle">Workers</text>
-          <text class="p-sub" x="466" y="83" text-anchor="middle">Search &amp; hooks</text>
-        </g>
-        <g class="p-dest">
-          <rect x="408" y="130" width="116" height="56" rx="11" />
-          <text class="p-label" x="466" y="155" text-anchor="middle">Queues</text>
-          <text class="p-sub" x="466" y="173" text-anchor="middle">Async jobs</text>
-        </g>
-        <g class="p-dest">
-          <rect x="408" y="220" width="116" height="56" rx="11" />
-          <text class="p-label" x="466" y="245" text-anchor="middle">R2 Datasets</text>
-          <text class="p-sub" x="466" y="263" text-anchor="middle">JSON exports</text>
-        </g>
-        <g class="p-dest">
-          <rect x="408" y="310" width="116" height="56" rx="11" />
-          <text class="p-label" x="466" y="335" text-anchor="middle">Your Apps</text>
-          <text class="p-sub" x="466" y="353" text-anchor="middle">Live views</text>
-        </g>
-      </svg>
-    </div>`;
-}
-
-export function renderBody(): string {
-  const agentMarks = AGENTS.map(
-    (agent) => `<img src="/logos/${agent}.svg" width="20" height="20" alt="" />`,
+function renderHero(): string {
+  const agentLogos = AGENTS.map(
+    (a) => `<img class="cmd-agent-logo" src="/logos/${a}.svg" alt="${esc(a)}" width="16" height="16"/>`,
   ).join("");
 
-  const screenTabs = SCREENS.map(
-    (screen, i) =>
-      `<button type="button" role="tab" class="uc-tab" id="cp-tab-${screen.id}" aria-controls="cp-panel-${screen.id}" aria-selected="${String(i === 0)}" tabindex="${i === 0 ? "0" : "-1"}">${esc(screen.label)}</button>`,
-  ).join("\n          ");
-
-  const screenPanels = SCREENS.map(
-    (screen, i) => `        <figure class="cp-panel" role="tabpanel" id="cp-panel-${screen.id}" aria-labelledby="cp-tab-${screen.id}"${i === 0 ? "" : " hidden"}>
-          <div class="cp-frame">
-            <img src="${esc(screen.src)}" width="1280" height="800" alt="${esc(screen.alt)}" loading="${i === 0 ? "eager" : "lazy"}" />
-          </div>
-          <figcaption>${esc(screen.caption)}</figcaption>
-        </figure>`,
-  ).join("\n");
-
-  const useCaseTabs = USE_CASES.map(
-    (uc, i) =>
-      `<button type="button" role="tab" class="uc-tab" id="uc-tab-${uc.id}" aria-controls="uc-panel-${uc.id}" aria-selected="${String(i === 0)}" tabindex="${i === 0 ? "0" : "-1"}">${esc(uc.label)}</button>`,
-  ).join("\n          ");
-
-  const useCasePanels = USE_CASES.map(
-    (uc, i) => `        <article class="uc-panel" role="tabpanel" id="uc-panel-${uc.id}" aria-labelledby="uc-tab-${uc.id}"${i === 0 ? "" : " hidden"}>
-          <div class="uc-copy">
-            <h3>${esc(uc.title)}</h3>
-            <p>${esc(uc.summary)}</p>
-            <p class="uc-why">${esc(uc.why)}</p>
-          </div>
-          ${renderCodeWindow(uc.titleBar, uc.code)}
-        </article>`,
-  ).join("\n");
-
-  return `<nav class="topbar" aria-label="Site links">
-  <a class="top-link" href="/paper.pdf">paper</a>
-  <a class="top-link" href="/llms.txt">llms.txt</a>
-  <a class="top-link top-github" href="${esc(LINKS.github)}" aria-label="FateDB on GitHub">
-    <img src="/github.svg" width="16" height="16" alt="" />
-    <span>GitHub</span>
-  </a>
-</nav>
-<div class="page">
-  <header class="hero">
-    <img class="mark" src="/fatedb.svg" width="80" height="80" alt="" />
-    <h1 id="title">fatedb</h1>
-    <p class="tagline">a cloudflare-native graph database for agentic scale</p>
-    <p class="description">
-      Power your next agent memory system, media catalog, or code analysis tool.
-      A private graph of immutable facts in your own Cloudflare account — scaling
-      from zero to billions of facts.
-    </p>
-    <div class="actions">
-      <div class="onboard-action">
-        <button
-          class="onboard"
-          type="button"
-          data-copy="${esc(ONBOARD_PROMPT)}"
-          data-toast="Prompt copied: paste it into your agent"
-        >
-          <span>Onboard your agent to fatedb</span>
-          <span class="marks">${agentMarks}</span>
-        </button>
-        <p class="copy-toast" role="status" hidden></p>
+  return `<section class="hero" id="top">
+    <div class="hero-dots" aria-hidden="true"></div>
+    ${renderNav()}
+    <div class="container hero-stage" data-tablist>
+      <div class="hero-tabs" role="tablist" aria-label="FateDB overview">
+        <button type="button" class="hero-tab" role="tab" id="hero-tab-graph" aria-controls="hero-panel-graph" aria-selected="true" tabindex="0">A graph for every agent</button>
+        <button type="button" class="hero-tab" role="tab" id="hero-tab-cf" aria-controls="hero-panel-cf" aria-selected="false" tabindex="-1">Built on Cloudflare</button>
       </div>
-      <p class="actions-or" aria-hidden="true">or</p>
-      <div class="install" aria-label="Create a FateDB instance">
-        <div class="install-cmd-wrap">
-          <code class="install-cmd">${esc(CREATE_CMD)}</code>
-          <button type="button" class="install-copy" data-copy="${esc(CREATE_CMD)}" data-toast="Command copied">Copy</button>
-          <p class="copy-toast" role="status" hidden></p>
+
+      <div class="hero-panel" id="hero-panel-graph" role="tabpanel" aria-labelledby="hero-tab-graph">
+        ${renderHeroConstellation()}
+        <h1 class="hero-title">The graph database<br/>for every agent</h1>
+        <p class="hero-sub">
+          Starts in 1&nbsp;ms on Cloudflare. Scales to zero when idle.<br/>
+          Query immutable typed facts in Datalog with read-your-writes consistency.
+        </p>
+        <div class="hero-cta-row">
+          <a class="pill pill-white pill-lg" href="#get-started">Deploy in 10s</a>
+          <a class="pill pill-outline pill-lg" href="/paper.pdf">Read the white paper</a>
+        </div>
+
+        <div class="hero-cmd-box" data-tablist>
+          <div class="hero-cmd-tabs" role="tablist" aria-label="Quickstart commands">
+            <button type="button" class="hero-cmd-tab" role="tab" id="cmd-tab-cli" aria-controls="cmd-panel-cli" aria-selected="true" tabindex="0">CLI</button>
+            <button type="button" class="hero-cmd-tab" role="tab" id="cmd-tab-agent" aria-controls="cmd-panel-agent" aria-selected="false" tabindex="-1">Agent prompt</button>
+            <button type="button" class="hero-cmd-tab" role="tab" id="cmd-tab-dev" aria-controls="cmd-panel-dev" aria-selected="false" tabindex="-1">cf dev</button>
+          </div>
+
+          <div class="hero-cmd-body" id="cmd-panel-cli" role="tabpanel" aria-labelledby="cmd-tab-cli">
+            <code class="hero-cmd-code">${esc(CREATE_CMD)}</code>
+            <div class="copy-wrap">
+              <button type="button" class="cmd-copy-btn" data-copy="${esc(CREATE_CMD)}" data-toast="Copied">Copy</button>
+              <span class="copy-toast" role="status" aria-live="polite" hidden></span>
+            </div>
+          </div>
+
+          <div class="hero-cmd-body" id="cmd-panel-agent" role="tabpanel" aria-labelledby="cmd-tab-agent" hidden>
+            <div class="hero-cmd-agent">
+              <code class="hero-cmd-code">${esc(ONBOARD_PROMPT)}</code>
+              <span class="cmd-agents-strip" aria-label="Works with pi, Claude Code, Codex, and OpenCode">${agentLogos}</span>
+            </div>
+            <div class="copy-wrap">
+              <button type="button" class="cmd-copy-btn" data-copy="${esc(ONBOARD_PROMPT)}" data-toast="Prompt copied">Copy</button>
+              <span class="copy-toast" role="status" aria-live="polite" hidden></span>
+            </div>
+          </div>
+
+          <div class="hero-cmd-body" id="cmd-panel-dev" role="tabpanel" aria-labelledby="cmd-tab-dev" hidden>
+            <code class="hero-cmd-code">${esc(VITE_DEV_CMD)} &nbsp;// App + Console :8790 + /mcp</code>
+            <div class="copy-wrap">
+              <button type="button" class="cmd-copy-btn" data-copy="${esc(VITE_DEV_CMD)}" data-toast="Copied">Copy</button>
+              <span class="copy-toast" role="status" aria-live="polite" hidden></span>
+            </div>
+          </div>
+        </div>
+
+        ${renderProofStrip(HERO_PROOFS_GRAPH)}
+      </div>
+
+      <div class="hero-panel" id="hero-panel-cf" role="tabpanel" aria-labelledby="hero-tab-cf" hidden>
+        <h2 class="hero-title">Serverless on<br/>Cloudflare</h2>
+        <p class="hero-sub">
+          One Worker in your own account. 6–7&nbsp;ms queries at 8,000&nbsp;q/s,
+          99,052&nbsp;writes/s across parallel partitions, and $0 at idle.
+        </p>
+        <div class="hero-cf-grid">
+          <div class="hero-cf-left">
+            <div class="hero-cta-row">
+              <a class="pill pill-white pill-lg" href="#benchmarks">Explore benchmarks</a>
+              <a class="pill pill-outline pill-lg" href="#platform">Inspect Control Plane</a>
+            </div>
+          </div>
+          ${renderDeployTerminal()}
+        </div>
+        ${renderProofStrip(HERO_PROOFS_CLOUDFLARE)}
+      </div>
+    </div>
+  </section>`;
+}
+
+function renderManifesto(): string {
+  const lines = MANIFESTO_LINES.map((line, i) => {
+    const cls = i >= MANIFESTO_LINES.length - 2 ? "manifesto-line is-soft" : "manifesto-line";
+    return `<li class="${cls}">${esc(line)}</li>`;
+  }).join("");
+
+  return `<section class="band band-white" id="engine">
+    <div class="container split-band">
+      <div class="split-left">
+        <h2 class="display-h2">
+          FateDB on Cloudflare.
+          <span class="muted-line">What every agent gets.</span>
+        </h2>
+        <a class="pill pill-emerald" href="/paper.pdf">Read the white paper →</a>
+      </div>
+      <ul class="manifesto-list">${lines}</ul>
+    </div>
+  </section>`;
+}
+
+function renderThroughputChart(): string {
+  const maxMs = 180;
+  const rows = PERF_THROUGHPUT.map((pt) => {
+    const p50W = Math.max(4, Math.round((pt.p50 / maxMs) * 100));
+    const p95W = Math.max(8, Math.round((pt.p95 / maxMs) * 100));
+    const p99W = Math.max(10, Math.round((pt.p99 / maxMs) * 100));
+    return `<div class="chart-row">
+      <span class="chart-label">${esc(pt.label)}</span>
+      <svg class="chart-bar-svg" viewBox="0 0 260 22" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="bar-track" x="0" y="3" width="260" height="16" rx="3"/>
+        <rect class="bar-p99" x="0" y="3" width="${Math.round(p99W * 2.6)}" height="16" rx="3"/>
+        <rect class="bar-p95" x="0" y="3" width="${Math.round(p95W * 2.6)}" height="16" rx="3"/>
+        <rect class="bar-p50" x="0" y="3" width="${Math.round(p50W * 2.6)}" height="16" rx="3"/>
+      </svg>
+      <span class="chart-nums"><strong>${pt.p50} ms</strong> <span class="chart-sub">p95 ${pt.p95} · p99 ${pt.p99}</span></span>
+    </div>`;
+  }).join("");
+
+  return `<div class="chart-rows">${rows}</div>
+    <div class="chart-legend">
+      <span><i class="swatch-p50"></i>p50 median</span>
+      <span><i class="swatch-p95"></i>p95</span>
+      <span><i class="swatch-p99"></i>p99</span>
+      <span class="legend-note">1.56M-fact graph · 0 errors · 2.57M checks</span>
+    </div>`;
+}
+
+function renderShapeChart(): string {
+  const maxMs = 180;
+  const rows = PERF_SHAPES.map((s) => {
+    const p50W = Math.max(4, Math.round((s.p50 / maxMs) * 100));
+    const p99W = Math.max(10, Math.round((s.p99 / maxMs) * 100));
+    return `<div class="chart-row">
+      <span class="chart-label">${esc(s.label)}</span>
+      <svg class="chart-bar-svg" viewBox="0 0 260 22" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="bar-track" x="0" y="3" width="260" height="16" rx="3"/>
+        <rect class="bar-p99" x="0" y="3" width="${Math.round(p99W * 2.6)}" height="16" rx="3"/>
+        <rect class="bar-p50" x="0" y="3" width="${Math.round(p50W * 2.6)}" height="16" rx="3"/>
+      </svg>
+      <span class="chart-nums"><strong>${s.p50} ms</strong> <span class="chart-sub">${esc(s.detail)} · p99 ${s.p99}</span></span>
+    </div>`;
+  }).join("");
+
+  return `<div class="chart-rows">${rows}</div>
+    <div class="chart-legend">
+      <span><i class="swatch-p50"></i>p50 median</span>
+      <span><i class="swatch-p99"></i>p99</span>
+      <span class="legend-note">Measured live on Cloudflare (weur)</span>
+    </div>`;
+}
+
+function renderBenchmarks(): string {
+  return `<section class="band band-chalk" id="benchmarks">
+    <div class="container feature-split">
+      <div class="feature-copy">
+        <p class="eyebrow">Edge query performance</p>
+        <h2 class="display-h2">
+          One query.
+          <span class="muted-line">Single-digit ms at 8,000&nbsp;q/s.</span>
+        </h2>
+        <p class="body-copy">
+          Stateless edge Workers evaluate conjunctive Datalog directly against cached immutable
+          segments merged with your session&apos;s latest writes — no central query coordinator,
+          no cross-region round trips, and flat 6–7&nbsp;ms median latency across a 32× load ramp.
+        </p>
+        <div class="mini-kpi-row">
+          <div><strong>6–7 ms</strong><span>median 250 → 8k q/s</span></div>
+          <div><strong>0</strong><span>wrong answers in 2.57M</span></div>
+        </div>
+      </div>
+
+      <div class="arch-card" data-tablist>
+        <div class="arch-card-head">
+          <span class="arch-card-title">Live Cloudflare benchmark (1.56M facts)</span>
+          <div class="seg-tabs" role="tablist" aria-label="Benchmark views">
+            <button type="button" class="seg-tab" role="tab" id="bench-tab-qps" aria-controls="bench-panel-qps" aria-selected="true" tabindex="0">Throughput</button>
+            <button type="button" class="seg-tab" role="tab" id="bench-tab-shape" aria-controls="bench-panel-shape" aria-selected="false" tabindex="-1">Query shapes</button>
+          </div>
+        </div>
+        <div id="bench-panel-qps" role="tabpanel" aria-labelledby="bench-tab-qps">
+          ${renderThroughputChart()}
+        </div>
+        <div id="bench-panel-shape" role="tabpanel" aria-labelledby="bench-tab-shape" hidden>
+          ${renderShapeChart()}
         </div>
       </div>
     </div>
-    ${renderHeroGraph()}
-  </header>
+  </section>`;
+}
 
-  <main>
-    <section class="chapter" aria-labelledby="ch-infra">
-      <div class="chapter-head">
-        <p class="eyebrow"><span class="eyebrow-num">01</span> Cloudflare-native &amp; agent-scale</p>
-        <h2 id="ch-infra">Built for Agentic Scale on Cloudflare</h2>
-        <p class="chapter-lead">
-          One command deploys your private graph database, web control plane, and /mcp server
-          straight into your own Cloudflare account — up and ready to build with in seconds, with zero idle bill.
+function renderElasticScale(): string {
+  const buttons = SCALE_STAGES.map(
+    (s, i) =>
+      `<button type="button" class="scale-pill" data-scale-pick="${esc(s.id)}" aria-pressed="${i === 2 ? "true" : "false"}">${esc(s.label)}</button>`,
+  ).join("");
+
+  const panels = SCALE_STAGES.map((s, i) => {
+    const cells = Array.from({ length: 24 }, (_, idx) => {
+      const on = idx < s.activeCells;
+      return `<span class="sim-cell${on ? " is-on" : ""}" aria-hidden="true"></span>`;
+    }).join("");
+
+    return `<div class="sim-stage" data-scale-stage="${esc(s.id)}"${i === 2 ? "" : " hidden"}>
+      <div class="sim-banner">
+        <span class="sim-tag">Active workload</span>
+        <code class="sim-code">${esc(s.snippet)}</code>
+      </div>
+      <div class="sim-cells" aria-label="${s.activeCells} of 24 active cells">${cells}</div>
+      <dl class="sim-metrics">
+        <div><dt>Active clients</dt><dd>${esc(s.clients)}</dd></div>
+        <div><dt>Queries / sec</dt><dd>${esc(s.qps)}</dd></div>
+        <div><dt>Writes / sec</dt><dd>${esc(s.writesPerSec)}</dd></div>
+        <div><dt>Median read</dt><dd>${esc(s.medianRead)}</dd></div>
+        <div><dt>Billing state</dt><dd class="sim-cost">${esc(s.status)}</dd></div>
+      </dl>
+    </div>`;
+  }).join("");
+
+  return `<section class="band band-white">
+    <div class="container feature-split">
+      <div class="feature-copy">
+        <p class="eyebrow">Elastic serverless scale</p>
+        <h2 class="display-h2">
+          Load rises.
+          <span class="muted-line">FateDB scales up with it.</span>
+        </h2>
+        <p class="body-copy">
+          Load falls, and FateDB scales straight back down to zero. Start with one Worker and
+          grow automatically across parallel write partitions up to 99,052&nbsp;writes/s — with
+          1&nbsp;ms cold starts and $0 billed when your graph is idle.
+        </p>
+        <div class="scale-pills" role="group" aria-label="Simulate load level">
+          ${buttons}
+        </div>
+      </div>
+
+      <div class="sim-card" data-scale-sim>
+        ${panels}
+      </div>
+    </div>
+  </section>`;
+}
+
+function renderArchitecture(): string {
+  return `<section class="band band-chalk">
+    <div class="container split-band split-sticky">
+      <div class="split-left is-sticky">
+        <p class="eyebrow">How it fits together</p>
+        <h2 class="display-h2">
+          One graph engine.
+          <span class="muted-line">Every surface on top.</span>
+        </h2>
+        <p class="body-copy">
+          Everything your application and its agents know — typed facts, observed schemas,
+          Datalog queries, reactive projections, Control Plane, and /mcp — running as one Worker
+          in your own Cloudflare account.
         </p>
       </div>
-      <div class="chapter-split">
-        ${renderTerminalRecording()}
-        ${renderCodeWindow(INFRA_GRANTS_CODE.title, INFRA_GRANTS_CODE.code)}
+
+      <div class="stack-diagram" aria-label="FateDB architecture stack">
+        <div class="stack-spine" aria-hidden="true"></div>
+        <div class="stack-cap">Your Workers &amp; AI Agents</div>
+        <div class="stack-tier stack-tier-emerald">
+          <div class="stack-tile"><strong>Typed Facts</strong><span>11 value types + provenance</span></div>
+          <div class="stack-tile"><strong>Observed Schema</strong><span>Zero DDL or schema:* rules</span></div>
+          <div class="stack-tile"><strong>Datalog Engine</strong><span>Multi-hop joins &amp; queryMany</span></div>
+          <div class="stack-tile"><strong>Causal Reads</strong><span>Read-your-writes tokens</span></div>
+        </div>
+        <div class="stack-tier stack-tier-mint">
+          <div class="stack-tile"><strong>Control Plane</strong><span>Graphs, playground, schema</span></div>
+          <div class="stack-tile"><strong>Sandboxed /mcp</strong><span>Code-first read-only API</span></div>
+          <div class="stack-tile"><strong>Projections</strong><span>Workers, Queues, datasets</span></div>
+          <div class="stack-tile"><strong>cf dev + Vitest</strong><span>Local console &amp; lazy seeds</span></div>
+        </div>
+        <div class="stack-base">
+          <strong>Your Cloudflare Account</strong>
+          <span>1 ms cold start · $0 idle · $0 egress · Cloudflare Access</span>
+        </div>
       </div>
-      <div class="cp-wrap cp-after-deploy" data-tablist>
-        <div class="cp-intro">
-          <span class="cp-step">Ready right after deploy</span>
-          <div class="uc-tabs cp-inline-tabs" role="tablist" aria-label="Control plane views">
-            ${screenTabs}
+    </div>
+  </section>`;
+}
+
+function renderDifferent(): string {
+  const tabs = DIFF_GROUPS.map(
+    (g, i) =>
+      `<button type="button" class="seg-tab" role="tab" id="diff-tab-${esc(g.id)}" aria-controls="diff-panel-${esc(g.id)}" aria-selected="${i === 0 ? "true" : "false"}" tabindex="${i === 0 ? "0" : "-1"}">${esc(g.label)}</button>`,
+  ).join("");
+
+  const panels = DIFF_GROUPS.map((g, i) => {
+    const cards = g.cards
+      .map((c) => {
+        const ext = !c.href.startsWith("/") && !c.href.startsWith("#") ? ' target="_blank" rel="noopener noreferrer"' : "";
+        return `<a class="diff-card" href="${esc(c.href)}"${ext}>
+          <h3>${esc(c.title)}</h3>
+          <p>${esc(c.body)}</p>
+          <span class="diff-link">${esc(c.linkLabel)} →</span>
+        </a>`;
+      })
+      .join("");
+    return `<div class="diff-grid" id="diff-panel-${esc(g.id)}" role="tabpanel" aria-labelledby="diff-tab-${esc(g.id)}"${i === 0 ? "" : " hidden"}>${cards}</div>`;
+  }).join("");
+
+  return `<section class="band band-white">
+    <div class="container" data-tablist>
+      <div class="section-head-row">
+        <div>
+          <p class="eyebrow">What sets it apart</p>
+          <h2 class="display-h2">What makes FateDB different</h2>
+        </div>
+        <div class="seg-tabs" role="tablist" aria-label="Capability categories">${tabs}</div>
+      </div>
+      ${panels}
+    </div>
+  </section>`;
+}
+
+function renderUseCases(): string {
+  const items = USE_CASES.map(
+    (uc) => `<article class="uc-item">
+      <div class="uc-head">
+        <h3>${esc(uc.title)}</h3>
+        <span class="uc-badge uc-badge-${uc.badgeTone}">${esc(uc.badge)}</span>
+      </div>
+      <p class="uc-summary">${esc(uc.summary)}</p>
+      <p class="uc-why">${esc(uc.why)}</p>
+      <div class="code-frame">
+        <div class="code-frame-bar">${esc(uc.file)}</div>
+        <pre><code>${esc(uc.code)}</code></pre>
+      </div>
+    </article>`,
+  ).join("");
+
+  return `<section class="band band-chalk" id="use-cases">
+    <div class="container split-band split-sticky">
+      <div class="split-left is-sticky">
+        <p class="eyebrow">Use cases</p>
+        <h2 class="display-h2">
+          What teams build on FateDB.
+          <span class="muted-line">One fact graph for apps, pipelines, and agents.</span>
+        </h2>
+      </div>
+      <div class="uc-list">${items}</div>
+    </div>
+  </section>`;
+}
+
+function renderPixelTransition(): string {
+  // Crisp stepped checkerboard transitioning from Cool Chalk (#F3F7F5) into Forest Obsidian (#0B1311).
+  const cols = 20;
+  const rows: readonly (readonly number[])[] = [
+    [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 1, 2, 0, 0, 1, 0],
+    [1, 0, 0, 2, 1, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 0, 1, 0, 0, 1],
+    [1, 0, 2, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 2, 1, 1],
+  ];
+  const cellW = 72;
+  const cellH = 36;
+  const rects = rows
+    .flatMap((row, r) =>
+      row.map((val, c) => {
+        if (val === 0) return "";
+        const cls = val === 1 ? "px-dark" : "px-mid";
+        return `<rect class="${cls}" x="${c * cellW}" y="${r * cellH}" width="${cellW}" height="${cellH}"/>`;
+      }),
+    )
+    .join("");
+
+  return `<div class="pixel-bridge" aria-hidden="true">
+    <svg class="pixel-bridge-svg" viewBox="0 0 ${cols * cellW} ${rows.length * cellH}" preserveAspectRatio="none">
+      <rect class="px-light" x="0" y="0" width="${cols * cellW}" height="${rows.length * cellH}"/>
+      ${rects}
+    </svg>
+  </div>`;
+}
+
+function renderPlatform(): string {
+  const tabs = SCREENS.map(
+    (s, i) => `<button type="button" class="surface-card" role="tab" id="screen-tab-${esc(s.id)}" aria-controls="screen-panel-${esc(s.id)}" aria-selected="${i === 0 ? "true" : "false"}" tabindex="${i === 0 ? "0" : "-1"}">
+      <span class="surface-num">0${i + 1}</span>
+      <strong>${esc(s.label)}</strong>
+      <span class="surface-blurb">${esc(s.blurb)}</span>
+    </button>`,
+  ).join("");
+
+  const panels = SCREENS.map(
+    (s, i) => `<figure class="screen-panel" id="screen-panel-${esc(s.id)}" role="tabpanel" aria-labelledby="screen-tab-${esc(s.id)}"${i === 0 ? "" : " hidden"}>
+      <div class="screen-chrome">
+        <span class="chrome-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="chrome-url">onepiece.leostera.dev / ${esc(s.label.toLowerCase())}</span>
+        <span class="chrome-badge">live in cf dev &amp; prod</span>
+      </div>
+      <img class="screen-img" src="${esc(s.src)}" alt="${esc(s.alt)}" loading="${i === 0 ? "eager" : "lazy"}"/>
+      <figcaption class="screen-caption">${esc(s.caption)}</figcaption>
+    </figure>`,
+  ).join("");
+
+  return `<section class="band band-dark" id="platform">
+    <div class="container" data-tablist>
+      <p class="eyebrow eyebrow-mint">The platform</p>
+      <h2 class="display-h2 display-h2-dark">
+        Everything your app and agents know.
+        <span class="muted-line-dark">Five surfaces, one Worker.</span>
+      </h2>
+      <div class="surface-strip" role="tablist" aria-label="Control Plane views">${tabs}</div>
+      <div class="screen-stage">${panels}</div>
+    </div>
+  </section>`;
+}
+
+function renderProven(): string {
+  const stats = PROOF_STATS.map(
+    (st) => `<div class="proof-stat">
+      <strong>${esc(st.value)}</strong>
+      <span class="proof-label">${esc(st.label)}</span>
+      <p>${esc(st.detail)}</p>
+    </div>`,
+  ).join("");
+
+  return `<section class="band band-dark band-dark-alt">
+    <div class="container proven-grid">
+      <div>
+        <p class="eyebrow eyebrow-mint">Production &amp; formal verification</p>
+        <h2 class="display-h2 display-h2-dark">
+          Tested at edge scale.
+          <span class="muted-line-dark">Proved with math.</span>
+        </h2>
+        <div class="proof-stats">${stats}</div>
+      </div>
+
+      <aside class="paper-callout">
+        <p class="paper-quote">
+          &ldquo;Stateless edge Workers evaluate conjunctive Datalog queries directly against
+          cached immutable segments merged with bounded session write tails &mdash;
+          <mark class="mint-mark">6–7&nbsp;ms median latency</mark> from 250 to 8,000&nbsp;q/s,
+          0 wrong answers across 2.57M checks, and <mark class="mint-mark">$0 at idle</mark>.&rdquo;
+        </p>
+        <p class="paper-cite">
+          <strong>FateDB: A Serverless Edge Graph Database for Agentic Scale</strong>
+          <span>Architecture, benchmarks, Z3 state machines, and Lean 4 proofs</span>
+        </p>
+        <div class="paper-links">
+          <a class="pill pill-mint" href="/paper.pdf">Read the white paper (PDF)</a>
+          <a class="pill pill-dark-outline" href="${esc(LINKS.github)}" target="_blank" rel="noopener noreferrer">Browse source on GitHub</a>
+        </div>
+      </aside>
+    </div>
+  </section>`;
+}
+
+function renderFaq(): string {
+  const items = FAQ_ITEMS.map(
+    (item, i) => `<details class="faq-item"${i === 0 ? " open" : ""}>
+      <summary class="faq-q">
+        <span>${esc(item.question)}</span>
+        <span class="faq-icon" aria-hidden="true"></span>
+      </summary>
+      <p class="faq-a">${esc(item.answer)}</p>
+    </details>`,
+  ).join("");
+
+  return `<section class="band band-dark" id="faq">
+    <div class="container split-band split-sticky">
+      <div class="split-left is-sticky">
+        <h2 class="display-h2 display-h2-dark">Your questions,<br/>answered</h2>
+      </div>
+      <div class="faq-list">${items}</div>
+    </div>
+  </section>`;
+}
+
+function renderClosingAndFooter(): string {
+  const agentLogos = AGENTS.map(
+    (a) => `<img class="footer-agent-logo" src="/logos/${a}.svg" alt="${esc(a)}" width="20" height="20"/>`,
+  ).join("");
+
+  return `<section class="band band-dark band-closing" id="get-started">
+    <div class="container">
+      <div class="closing-box">
+        <p class="eyebrow eyebrow-mint">Get started</p>
+        <h2 class="display-h2 display-h2-dark">
+          Deploy your first graph in 10&nbsp;seconds.
+          <span class="muted-line-dark">Your Cloudflare account. Zero idle cost. MIT licensed.</span>
+        </h2>
+
+        <div class="closing-commands">
+          <div class="closing-cmd">
+            <span class="closing-cmd-tag">CLI</span>
+            <code>${esc(CREATE_CMD)}</code>
+            <div class="copy-wrap">
+              <button type="button" class="cmd-copy-btn" data-copy="${esc(CREATE_CMD)}" data-toast="Copied">Copy</button>
+              <span class="copy-toast" role="status" aria-live="polite" hidden></span>
+            </div>
+          </div>
+
+          <div class="closing-cmd">
+            <span class="closing-cmd-tag">AGENT</span>
+            <code>${esc(ONBOARD_PROMPT)}</code>
+            <div class="copy-wrap">
+              <button type="button" class="cmd-copy-btn" data-copy="${esc(ONBOARD_PROMPT)}" data-toast="Prompt copied">Copy</button>
+              <span class="copy-toast" role="status" aria-live="polite" hidden></span>
+            </div>
           </div>
         </div>
-${screenPanels}
-      </div>
-${renderSubGrid(INFRA_SUBS)}
-    </section>
 
-    <section class="chapter" aria-labelledby="ch-graph">
-      <div class="chapter-head">
-        <p class="eyebrow"><span class="eyebrow-num">02</span> Immutable facts, schemas &amp; Datalog</p>
-        <h2 id="ch-graph">Start with facts, or define a schema upfront. Query in Datalog.</h2>
-        <p class="chapter-lead">
-          Write immutable, typed facts and watch FateDB infer your schema live — or declare classes,
-          fields, and value types upfront whenever you want explicit contracts. Join across hops in Datalog.
-        </p>
-      </div>
-      <div class="chapter-split">
-        ${renderCodeWindow(GRAPH_CODE.title, GRAPH_CODE.code)}
-        ${renderSchemaPanel()}
-      </div>
-${renderSubGrid(GRAPH_SUBS)}
-    </section>
-
-    <section class="chapter" aria-labelledby="ch-projections">
-      <div class="chapter-head">
-        <p class="eyebrow"><span class="eyebrow-num">03</span> Projections</p>
-        <h2 id="ch-projections">React to every graph change. Build real-time data systems.</h2>
-        <p class="chapter-lead">
-          Your graph isn't a dead end. As new facts land, projections stream changed entities into
-          Cloudflare Workers, Queues, R2 datasets, or any downstream system you build.
-        </p>
-      </div>
-      <div class="chapter-split">
-        ${renderCodeWindow(PROJECTION_CODE.title, PROJECTION_CODE.code)}
-        ${renderAnimatedProjectionGraph()}
-      </div>
-${renderSubGrid(PROJECTION_SUBS)}
-    </section>
-
-    <section class="chapter" aria-labelledby="ch-perf">
-      <div class="chapter-head">
-        <p class="eyebrow"><span class="eyebrow-num">04</span> Performance</p>
-        <h2 id="ch-perf">Single-digit ms queries at 8,000 q/s. Nearly 100k writes/s.</h2>
-        <p class="chapter-lead">
-          Measured live on Cloudflare over a 1.56-million-fact knowledge graph with 1,612 verified Datalog queries
-          (0 errors, 0 wrong answers). Median latency stays flat at 6–7 ms as load climbs 32×.
-        </p>
-      </div>
-${renderPerfStats()}
-      <div class="chapter-split perf-split">
-        ${renderThroughputChart()}
-        ${renderQueryShapesChart()}
-      </div>
-    </section>
-
-    <section class="chapter" aria-labelledby="ch-use-cases">
-      <div class="chapter-head">
-        <p class="eyebrow"><span class="eyebrow-num">05</span> Use cases</p>
-        <h2 id="ch-use-cases">What you can build with it.</h2>
-        <p class="chapter-lead">
-          Anywhere relationships evolve faster than rigid tables — and downstream systems need to react as facts arrive.
-        </p>
-      </div>
-      <div class="uc-wrap" data-tablist>
-        <div class="uc-tabs" role="tablist" aria-label="Use cases">
-          ${useCaseTabs}
+        <div class="closing-actions">
+          <a class="pill pill-mint pill-lg" href="/paper.pdf">Read the white paper</a>
+          <a class="pill pill-dark-outline pill-lg" href="/llms.txt">Read llms.txt</a>
+          <a class="pill pill-dark-outline pill-lg" href="${esc(LINKS.github)}" target="_blank" rel="noopener noreferrer">Star on GitHub</a>
         </div>
-${useCasePanels}
       </div>
-    </section>
-  </main>
 
-  <footer class="footer">
-    <p>built with &lt;3 by <a href="https://x.com/leostera" target="_blank" rel="noopener noreferrer">@leostera</a> at <a href="https://x.com/cloudflare" target="_blank" rel="noopener noreferrer">@cloudflare</a></p>
-  </footer>
-</div>`;
+      <footer class="site-footer">
+        <div class="footer-left">
+          <span class="footer-brand">${renderMark("brand-mark-sm")} <strong>fatedb</strong></span>
+          <span class="footer-credit">built with &lt;3 by <a href="${esc(LINKS.author)}" target="_blank" rel="noopener noreferrer">@leostera</a> at <a href="${esc(LINKS.cloudflare)}" target="_blank" rel="noopener noreferrer">@cloudflare</a></span>
+        </div>
+        <div class="footer-right">
+          <span class="footer-agents" aria-label="Works with pi, Claude Code, Codex, and OpenCode">${agentLogos}</span>
+          <a href="/paper.pdf">Paper</a>
+          <a href="/llms.txt">llms.txt</a>
+          <a href="${esc(LINKS.github)}" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </div>
+      </footer>
+    </div>
+  </section>`;
+}
+
+export function renderBody(): string {
+  return `<main class="page">
+    ${renderHero()}
+    ${renderManifesto()}
+    ${renderBenchmarks()}
+    ${renderElasticScale()}
+    ${renderArchitecture()}
+    ${renderDifferent()}
+    ${renderUseCases()}
+    ${renderPixelTransition()}
+    ${renderPlatform()}
+    ${renderProven()}
+    ${renderFaq()}
+    ${renderClosingAndFooter()}
+  </main>`;
 }

@@ -8,109 +8,41 @@ export const ONBOARD_PROMPT = `Fetch ${LINKS.origin}/setup.md and walk me throug
 
 export const CREATE_CMD = "bunx fatedb create my-db";
 
-export type SubFeature = Readonly<{
-  title: string;
+export const VITE_DEV_CMD = "plugins: [fatedbVite(localDb)]";
+
+export type HeroProof = Readonly<{
+  lead: string;
   body: string;
 }>;
 
-export type HeroGraphNode = Readonly<{
-  id: string;
-  label: string;
-  kind: string;
-  x: number;
-  y: number;
-  accent?: boolean;
-  facts: readonly string[];
-}>;
-
-export type HeroGraphEdge = Readonly<{
-  from: string;
-  to: string;
-  label: string;
-  curve?: number;
-}>;
-
-export const HERO_NODES: readonly HeroGraphNode[] = [
+export const HERO_PROOFS_GRAPH: readonly HeroProof[] = [
   {
-    id: "agent",
-    label: "agent:planner",
-    kind: "Agent",
-    x: 150,
-    y: 112,
-    facts: [
-      '(agent:planner, agent:role, "release-assistant", src:system)',
-      '(agent:planner, mem:prefers, "cloudflare-workers", src:session-42)',
-      '(agent:planner, agent:watches, repo:fatedb, src:session-42)',
-    ],
+    lead: "Serverless.",
+    body: "Starts in 1 ms inside your own Cloudflare account and scales to $0 when idle — no clusters to size or keep warm.",
   },
   {
-    id: "repo",
-    label: "repo:fatedb",
-    kind: "Repository",
-    x: 495,
-    y: 104,
-    accent: true,
-    facts: [
-      '(repo:fatedb, repo:owner, person:leostera, src:github)',
-      '(repo:fatedb, repo:runtime, "cloudflare-workers", src:manifest)',
-      '(repo:fatedb, code:module, mod:queries, src:analyzer)',
-    ],
+    lead: "Causal facts.",
+    body: "Every fact carries its source and timestamp. Read your own writes immediately and traverse multi-hop graphs in Datalog.",
   },
   {
-    id: "owner",
-    label: "person:leostera",
-    kind: "Person",
-    x: 845,
-    y: 104,
-    facts: [
-      '(person:leostera, person:org, "cloudflare", src:directory)',
-      '(person:leostera, person:maintains, repo:fatedb, src:github)',
-    ],
-  },
-  {
-    id: "session",
-    label: "mem:session-42",
-    kind: "Memory",
-    x: 215,
-    y: 268,
-    facts: [
-      '(mem:session-42, mem:agent, agent:planner, src:runtime)',
-      '(mem:session-42, mem:asserted, "zero idle bill", src:agent:planner)',
-      '(mem:session-42, mem:references, mod:queries, src:agent:planner)',
-    ],
-  },
-  {
-    id: "queries",
-    label: "mod:queries",
-    kind: "Module",
-    x: 555,
-    y: 262,
-    facts: [
-      '(mod:queries, module:lang, "datalog", src:analyzer)',
-      '(mod:queries, code:feeds, proj:queue-sink, src:config)',
-    ],
-  },
-  {
-    id: "projection",
-    label: "proj:queue-sink",
-    kind: "Projection",
-    x: 865,
-    y: 258,
-    facts: [
-      '(proj:queue-sink, sink:target, "workers + queues", src:config)',
-      '(proj:queue-sink, sink:backfill, "enabled", src:config)',
-    ],
+    lead: "Batteries included.",
+    body: "Ships with a private Control Plane, sandboxed /mcp, replayable projections, local cf dev, and a Vitest plugin.",
   },
 ];
 
-export const HERO_EDGES: readonly HeroGraphEdge[] = [
-  { from: "agent", to: "repo", label: "watches", curve: -24 },
-  { from: "repo", to: "owner", label: "owner", curve: -18 },
-  { from: "agent", to: "session", label: "recorded", curve: -16 },
-  { from: "session", to: "queries", label: "references", curve: 22 },
-  { from: "repo", to: "queries", label: "contains", curve: 26 },
-  { from: "queries", to: "projection", label: "projects-to", curve: 18 },
-  { from: "owner", to: "projection", label: "deploys", curve: 22 },
+export const HERO_PROOFS_CLOUDFLARE: readonly HeroProof[] = [
+  {
+    lead: "Your account.",
+    body: "Deploys as a single Worker under your domain behind Cloudflare Access. Your data never leaves your Cloudflare account.",
+  },
+  {
+    lead: "Flat edge latency.",
+    body: "6–7 ms median queries from 250 to 8,000 queries/s against a 1.56M-fact graph, with 0 errors across 2.57M checks.",
+  },
+  {
+    lead: "Elastic writes.",
+    body: "Scales automatically across parallel partitions up to 99,052 writes/s, then drops straight back to zero compute at idle.",
+  },
 ];
 
 export type TerminalFrame = Readonly<{
@@ -121,200 +53,32 @@ export type TerminalFrame = Readonly<{
 
 /** Real recorded output from creating and deploying `onepiece-db` to `onepiece.leostera.dev`. */
 export const DEPLOY_RECORDING: readonly TerminalFrame[] = [
-  { delayMs: 250, kind: "cmd", text: "$ bunx fatedb create onepiece-db" },
-  { delayMs: 500, kind: "ok", text: 'Created onepiece-db: the FateDB instance "onepiece-db".' },
-  { delayMs: 120, kind: "blank", text: "" },
-  { delayMs: 420, kind: "cmd", text: "$ cd onepiece-db && bun install" },
-  { delayMs: 480, kind: "dim", text: "+ fatedb@0.12.0" },
-  { delayMs: 240, kind: "ok", text: "131 packages installed [4.84s]" },
-  { delayMs: 120, kind: "blank", text: "" },
-  { delayMs: 440, kind: "cmd", text: "$ bun run deploy" },
-  { delayMs: 360, kind: "dim", text: "├ Build" },
-  { delayMs: 320, kind: "ok", text: "✓ built in 106ms" },
-  { delayMs: 240, kind: "dim", text: "├ Deploy" },
-  { delayMs: 360, kind: "dim", text: "│ Worker Startup Time: 1 ms" },
-  { delayMs: 420, kind: "dim", text: "│ Uploaded onepiece-db (5.78 sec)" },
-  { delayMs: 360, kind: "dim", text: "│ Deployed onepiece-db triggers (3.59 sec)" },
-  { delayMs: 280, kind: "accent", text: "│   onepiece.leostera.dev (custom domain)" },
-  { delayMs: 320, kind: "ok", text: "◆ Deploy complete" },
+  { delayMs: 220, kind: "cmd", text: "$ bunx fatedb create onepiece-db" },
+  { delayMs: 420, kind: "ok", text: 'Created onepiece-db: the FateDB instance "onepiece-db".' },
+  { delayMs: 100, kind: "blank", text: "" },
+  { delayMs: 360, kind: "cmd", text: "$ cd onepiece-db && bun install" },
+  { delayMs: 400, kind: "dim", text: "+ fatedb@0.12.0" },
+  { delayMs: 220, kind: "ok", text: "131 packages installed [4.84s]" },
+  { delayMs: 100, kind: "blank", text: "" },
+  { delayMs: 360, kind: "cmd", text: "$ bun run deploy" },
+  { delayMs: 280, kind: "ok", text: "✓ built in 106ms" },
+  { delayMs: 280, kind: "dim", text: "│ Worker Startup Time: 1 ms" },
+  { delayMs: 320, kind: "dim", text: "│ Uploaded onepiece-db (5.78 sec)" },
+  { delayMs: 280, kind: "accent", text: "│ onepiece.leostera.dev (custom domain)" },
+  { delayMs: 260, kind: "ok", text: "◆ Deploy complete" },
 ];
 
-export const INFRA_GRANTS_CODE = {
-  title: "onepiece-db/cloudflare.config.ts",
-  code: `import { defineConfig } from "cf/config";
-import { fatedb } from "fatedb/cloudflare";
-import * as entrypoint from "./index.ts"
-  with { type: "cf-worker" };
-
-export default defineConfig({
-  worker: fatedb({
-    name: "onepiece-db",
-    entrypoint,
-    grants: {
-      "onepiece-app": { onepiece: ["read", "write"] },
-      "console":      { "*": ["read", "write"] },
-    },
-    console: {
-      hostname: "onepiece.leostera.dev",
-      access: {
-        teamDomain: "leostera.cloudflareaccess.com",
-        aud: "<cloudflare-access-aud>",
-      },
-    },
-  }),
-});`,
-} as const;
-
-export const INFRA_SUBS: readonly SubFeature[] = [
-  {
-    title: "Pay-as-you-go, zero idle cost",
-    body: "Runs natively inside your own Cloudflare account. If nobody is querying or writing, you aren't paying for idle clusters.",
-  },
-  {
-    title: "Built-in MCP & control plane",
-    body: "Every instance ships with a private web console and /mcp server behind Cloudflare Access — zero extra services to wire up.",
-  },
-  {
-    title: "Scales to billions of facts",
-    body: "Grows automatically as your graph expands, with single-digit ms cached reads, batched page queries, and parallel writes.",
-  },
+export const MANIFESTO_LINES: readonly string[] = [
+  "Starts in 1 ms. Scales to $0 at idle.",
+  "Immutable typed facts with provenance.",
+  "Declarative Datalog across any number of hops.",
+  "Zero upfront migrations — or declare schemas as facts.",
+  "6–7 ms median queries at 8,000 queries/s.",
+  "Up to 99,052 writes/s across parallel partitions.",
+  "Replayable projections to Workers, Queues, and object storage.",
+  "Built-in Control Plane and sandboxed /mcp.",
+  "Local cf dev + Vitest out of the box.",
 ];
-
-export const GRAPH_CODE = {
-  title: "app/src/index.ts",
-  code: `using graph = await env.FATEDB.getGraph({
-  graphId: "knowledge",
-});
-
-// Assert immutable, typed facts with provenance
-await graph.transact([
-  {
-    entity: "film:spirited-away",
-    field: "media:title",
-    value: { type: "text", value: "Spirited Away" },
-    source: "ingest:tmdb",
-  },
-  {
-    entity: "film:spirited-away",
-    field: "media:director",
-    value: { type: "reference", value: "person:miyazaki" },
-    source: "ingest:tmdb",
-  },
-  {
-    entity: "person:miyazaki",
-    field: "person:name",
-    value: { type: "text", value: "Hayao Miyazaki" },
-    source: "ingest:tmdb",
-  },
-]);
-
-// Join across hops declaratively in Datalog
-const res = await graph.query(\`
-  media:director(Film, Person),
-  media:title(Film, Title),
-  person:name(Person, "Hayao Miyazaki")
-\`);`,
-} as const;
-
-export type InferredField = Readonly<{
-  field: string;
-  valueType: string;
-  example: string;
-}>;
-
-export const INFERRED_SCHEMA: readonly InferredField[] = [
-  { field: "media:title", valueType: "text", example: '"Spirited Away"' },
-  { field: "media:director", valueType: "reference", example: "person:miyazaki" },
-  { field: "person:name", valueType: "text", example: '"Hayao Miyazaki"' },
-];
-
-export const UPFRONT_SCHEMA_CODE = `// Declare classes, fields, and value types upfront
-await graph.transact([
-  {
-    entity: "media:kind:film",
-    field: "schema:kind",
-    value: { type: "reference", value: "schema:kind:class" },
-    source: "schema:media",
-  },
-  {
-    entity: "media:director",
-    field: "schema:domain",
-    value: { type: "reference", value: "media:kind:film" },
-    source: "schema:media",
-  },
-  {
-    entity: "media:director",
-    field: "schema:range",
-    value: { type: "reference", value: "media:kind:person" },
-    source: "schema:media",
-  },
-]);`;
-
-export const GRAPH_SUBS: readonly SubFeature[] = [
-  {
-    title: "Inferred or defined upfront",
-    body: "Start writing facts immediately with zero migrations and inspect the observed schema live — or declare explicit classes, domains, and ranges upfront using schema:* facts.",
-  },
-  {
-    title: "Immutable fact history",
-    body: "Nothing is overwritten in place. Every fact records who asserted it and when, so retractions preserve full history.",
-  },
-  {
-    title: "Read your own writes",
-    body: "Callers always see the facts they just wrote, keeping interactive apps and multi-step agent loops consistent.",
-  },
-];
-
-export const PROJECTION_CODE = {
-  title: "my-db/cloudflare.config.ts",
-  code: `projections: {
-  // Stream changes to a Worker or Queue
-  "index-queue": {
-    graph: "catalog",
-    select: {
-      fields: ["media:title", "media:rights"],
-    },
-    sink: {
-      kind: "worker",
-      worker: "catalog-indexer",
-      entrypoint: "CatalogSink",
-    },
-  },
-  // Export clean JSON datasets to R2
-  "catalog-dataset": {
-    graph: "catalog",
-    select: {},
-    sink: {
-      kind: "r2",
-      bucket: "catalog-exports",
-      prefix: "entities/",
-    },
-  },
-}`,
-} as const;
-
-export const PROJECTION_SUBS: readonly SubFeature[] = [
-  {
-    title: "Real-time Workers & Queues",
-    body: "Push changed entities straight into your own Cloudflare Workers to enqueue jobs, update search indexes, or trigger workflows.",
-  },
-  {
-    title: "Materialized R2 datasets",
-    body: "Keep clean entity JSON snapshots updated in R2 for analytics, ML training sets, or static edge caches.",
-  },
-  {
-    title: "Backfill, retries & DLQ",
-    body: "Add a new consumer anytime and replay historical changes across time windows, with retries and dead-letter handling built in.",
-  },
-];
-
-export type ControlPlaneScreen = Readonly<{
-  id: string;
-  label: string;
-  caption: string;
-  src: string;
-  alt: string;
-}>;
 
 export type QueryThroughputPoint = Readonly<{
   label: string;
@@ -332,41 +96,17 @@ export type QueryShapeMetric = Readonly<{
   p99: number;
 }>;
 
-export type PerfStat = Readonly<{
-  value: string;
-  label: string;
-  detail: string;
-}>;
-
 /**
  * Measured on Cloudflare (weur) against a 1,566,181-fact One Piece knowledge graph
  * (packages/fatedb-bench/bench/results/2026-11-30T121009Z-onepiece.json, 0 errors, 0 wrong answers).
  */
-export const PERF_STATS: readonly PerfStat[] = [
-  {
-    value: "6–7 ms",
-    label: "Median Datalog query",
-    detail: "Flat from 250 to 8,000 queries/s on a 1.56M-fact graph with 0 errors.",
-  },
-  {
-    value: "99,052/s",
-    label: "Peak graph writes",
-    detail: "30–34 ms median write latency across parallel partitions; 91 ms p99 at 8k writes/s.",
-  },
-  {
-    value: "1 ms",
-    label: "Cold Worker startup",
-    detail: "Scales to zero automatically when idle — zero clusters to provision or keep warm.",
-  },
-];
-
 export const PERF_THROUGHPUT: readonly QueryThroughputPoint[] = [
-  { label: "250", qps: 250, p50: 6, p95: 81, p99: 169 },
-  { label: "500", qps: 500, p50: 6, p95: 56, p99: 131 },
-  { label: "1k", qps: 1000, p50: 6, p95: 51, p99: 121 },
-  { label: "2k", qps: 2000, p50: 6, p95: 52, p99: 123 },
-  { label: "4k", qps: 4000, p50: 6, p95: 52, p99: 122 },
-  { label: "8k", qps: 8000, p50: 7, p95: 57, p99: 132 },
+  { label: "250 q/s", qps: 250, p50: 6, p95: 81, p99: 169 },
+  { label: "500 q/s", qps: 500, p50: 6, p95: 56, p99: 131 },
+  { label: "1k q/s", qps: 1000, p50: 6, p95: 51, p99: 121 },
+  { label: "2k q/s", qps: 2000, p50: 6, p95: 52, p99: 123 },
+  { label: "4k q/s", qps: 4000, p50: 6, p95: 52, p99: 122 },
+  { label: "8k q/s", qps: 8000, p50: 7, p95: 57, p99: 132 },
 ];
 
 export const PERF_SHAPES: readonly QueryShapeMetric[] = [
@@ -376,68 +116,196 @@ export const PERF_SHAPES: readonly QueryShapeMetric[] = [
   { label: "Backlinks", detail: "reverse edge", p50: 7, p95: 36, p99: 72 },
   { label: "Heavy scan", detail: "2,468 rows/q", p50: 16, p95: 48, p99: 88 },
   { label: "Resolved links", detail: "multi-clause join", p50: 17, p95: 50, p99: 101 },
-  { label: "Two-hop traversal", detail: "2-hop graph walk", p50: 23, p95: 108, p99: 171 },
+  { label: "Two-hop walk", detail: "2-hop traversal", p50: 23, p95: 108, p99: 171 },
 ];
 
-export const SCREENS: readonly ControlPlaneScreen[] = [
+export type ScaleStage = Readonly<{
+  id: string;
+  label: string;
+  snippet: string;
+  clients: string;
+  qps: string;
+  writesPerSec: string;
+  medianRead: string;
+  activeCells: number;
+  status: string;
+}>;
+
+export const SCALE_STAGES: readonly ScaleStage[] = [
   {
-    id: "graphs",
-    label: "Graphs",
-    caption: "Live immediately after deploy — inspect every graph, fact counts, and status.",
-    src: "/screens/graphs.png",
-    alt: "FateDB Console graphs overview listing graphs, fact counts, and status",
+    id: "idle",
+    label: "Idle",
+    snippet: "// No active traffic — zero alarms, zero compute billed",
+    clients: "0",
+    qps: "0 / s",
+    writesPerSec: "0 / s",
+    medianRead: "1 ms cold start",
+    activeCells: 0,
+    status: "$0.00 / hr",
   },
   {
-    id: "playground",
-    label: "Datalog playground",
-    caption: "Run declarative Datalog queries interactively, inspect returned rows, and save recurring queries.",
-    src: "/screens/playground.png",
-    alt: "FateDB Console Datalog query playground returning 1,000 rows in 49 ms",
+    id: "app",
+    label: "Steady app",
+    snippet: 'graph.query(\'media:director(F, P), person:name(P, "Miyazaki")\')',
+    clients: "48",
+    qps: "500 / s",
+    writesPerSec: "120 / s",
+    medianRead: "6 ms",
+    activeCells: 4,
+    status: "Pay-per-request",
   },
   {
-    id: "agents",
-    label: "Agents (MCP)",
-    caption: "Connect Claude Code, Codex, pi, and OpenCode directly to your private instance over /mcp.",
-    src: "/screens/agents.png",
-    alt: "FateDB Console MCP agent onboarding screen showing claude mcp add command and typed sandbox API",
+    id: "burst",
+    label: "Read burst",
+    snippet: "graph.queryMany([q1, q2, q3], { maxStalenessMs: 30_000 })",
+    clients: "640",
+    qps: "8,000 / s",
+    writesPerSec: "2,000 / s",
+    medianRead: "7 ms",
+    activeCells: 16,
+    status: "Edge-cached",
   },
   {
-    id: "schema",
-    label: "Schema",
-    caption: "Explore classes, fields, and value types inferred from facts or declared upfront.",
-    src: "/screens/schema.png",
-    alt: "FateDB Console schema browser showing entity classes, fields, and value types",
+    id: "ingest",
+    label: "Peak ingest",
+    snippet: "graph.transact(batch1000, { clientRequestToken: id })",
+    clients: "2,400",
+    qps: "2,000 / s",
+    writesPerSec: "99,052 / s",
+    medianRead: "8 ms",
+    activeCells: 24,
+    status: "Auto-sharded",
+  },
+];
+
+export type DiffCard = Readonly<{
+  title: string;
+  body: string;
+  linkLabel: string;
+  href: string;
+}>;
+
+export type DiffGroup = Readonly<{
+  id: string;
+  label: string;
+  cards: readonly DiffCard[];
+}>;
+
+export const DIFF_GROUPS: readonly DiffGroup[] = [
+  {
+    id: "database",
+    label: "Database",
+    cards: [
+      {
+        title: "Immutable facts. Eleven typed values.",
+        body: "Store arbitrary-precision numbers, exact decimals, dates, bytes, lists, maps, and entity references — every fact stamped with who asserted it.",
+        linkLabel: "Read the paper",
+        href: "/paper.pdf",
+      },
+      {
+        title: "One Datalog query. Any number of hops.",
+        body: "Join entities, reverse backlinks, and filter values declaratively in one round trip — or batch whole pages with queryMany on a single snapshot.",
+        linkLabel: "Explore llms.txt",
+        href: "/llms.txt",
+      },
+      {
+        title: "Reactive projections. Built in.",
+        body: "Stream matching graph changes directly into Cloudflare Workers, Queues, or clean JSON datasets — with time-window backfill, retries, and DLQ.",
+        linkLabel: "See use cases",
+        href: "#use-cases",
+      },
+      {
+        title: "Zero migrations. Or declare upfront.",
+        body: "Write facts immediately and inspect the observed schema live in milliseconds, or declare explicit classes, domains, and ranges as schema:* facts.",
+        linkLabel: "Inspect platform",
+        href: "#platform",
+      },
+    ],
   },
   {
-    id: "observability",
-    label: "Observability",
-    caption: "Watch requests per second, p50 and p99 latency, and writes per second per graph or client.",
-    src: "/screens/observability.png",
-    alt: "FateDB Console observability dashboard showing requests per second and p99 latency charts",
+    id: "memory",
+    label: "Agent Memory",
+    cards: [
+      {
+        title: "Provenance on every single fact.",
+        body: "Multiple agents can assert and retract facts about the same entity without clobbering one another — every belief records its exact source.",
+        linkLabel: "See memory example",
+        href: "#use-cases",
+      },
+      {
+        title: "Sandboxed code-first /mcp.",
+        body: "Agents write short JavaScript queries against a typed read-only API inside an isolated Worker with no outbound network, scoped to explicit grants.",
+        linkLabel: "See Agents tab",
+        href: "#platform",
+      },
+      {
+        title: "Causal read-your-writes.",
+        body: "Multi-step agent loops always see the facts they just wrote, and can carry lightweight read tokens across HTTP requests or Workers.",
+        linkLabel: "Read the paper",
+        href: "/paper.pdf",
+      },
+      {
+        title: "Per-graph access control.",
+        body: "Grant each app, service, or agent read or read/write access per graph in cloudflare.config.ts — ungranted calls are denied by default.",
+        linkLabel: "Explore llms.txt",
+        href: "/llms.txt",
+      },
+    ],
+  },
+  {
+    id: "devtest",
+    label: "Dev & Test",
+    cards: [
+      {
+        title: "Control Plane right in cf dev.",
+        body: "Add fatedbVite(localDb) to vite.config.ts and cf dev automatically boots your app, local FateDB, the full Control Plane (:8790), and /mcp.",
+        linkLabel: "Quickstart",
+        href: "#get-started",
+      },
+      {
+        title: "Auto-created & seeded graphs.",
+        body: "Granted graphs appear in the local Control Plane immediately, and seed accepts inline arrays, .json/.jsonl/.ts files, or async generators.",
+        linkLabel: "View on GitHub",
+        href: LINKS.github,
+      },
+      {
+        title: "Real FateDB in Vitest.",
+        body: "Pass the exact same localDb to fatedbTest(localDb) from fatedb/vitest to test your Worker against real Datalog, grants, and persistence.",
+        linkLabel: "Explore fatedb/vitest",
+        href: LINKS.github,
+      },
+      {
+        title: "Zero dev code in production.",
+        body: "Local dev proxies, loopback console mode, and seed loaders run strictly in serve/test and are completely omitted from cf build and cf deploy.",
+        linkLabel: "Deploy in 10s",
+        href: "#get-started",
+      },
+    ],
   },
 ];
 
 export type UseCase = Readonly<{
   id: string;
-  label: string;
+  badge: string;
+  badgeTone: "emerald" | "mint" | "ink";
   title: string;
   summary: string;
   why: string;
-  titleBar: string;
+  file: string;
   code: string;
 }>;
 
 export const USE_CASES: readonly UseCase[] = [
   {
     id: "memory",
-    label: "Agentic memory",
-    title: "Custom agentic memory systems",
+    badge: "AGENT MEMORY",
+    badgeTone: "emerald",
+    title: "Structured agentic memory",
     summary:
-      "Give agents a structured, inspectable memory graph instead of a flat blob of embeddings. Every fact carries who asserted it, outdated beliefs can be retracted without losing audit history, and agents connect directly over built-in /mcp.",
-    why: "Provenance + retractions + multi-hop recall + native /mcp",
-    titleBar: "agent-memory.datalog",
-    code: `// Record what an agent learned with explicit provenance
-await graph.transact([
+      "Give agents a queryable, inspectable memory graph instead of a flat pile of embeddings. Every fact records who asserted it, outdated beliefs retract cleanly without losing history, and agents connect directly over built-in /mcp.",
+    why: "Provenance · retractions · multi-hop recall · native /mcp",
+    file: "agent-memory.ts",
+    code: `await graph.transact([
   {
     entity: "user:leostera",
     field: "pref:deploy-target",
@@ -452,7 +320,6 @@ await graph.transact([
   },
 ]);
 
-// Recall every constraint relevant to a repo in one query
 const constraints = await graph.query(\`
   repo:owner("repo:fatedb", Owner),
   pref:deploy-target(Owner, Target)
@@ -460,47 +327,163 @@ const constraints = await graph.query(\`
   },
   {
     id: "media",
-    label: "Media & metadata catalogs",
-    title: "Metadata systems & media catalogs",
+    badge: "DATABASE",
+    badgeTone: "ink",
+    title: "Media & metadata catalogs",
     summary:
-      "Model titles, episodes, cast, crew, studios, rights windows, and media assets as a living knowledge graph (like Cinex). Add new metadata attributes on the fly without schema migrations, and project updates straight into R2 datasets or transcode/search Queues.",
-    why: "Zero-migration metadata + R2 dataset exports + Queue fan-out",
-    titleBar: "media-catalog.datalog",
-    code: `// Join titles, cast, availability, and encodings
-const results = await graph.query(\`
-  media:series(Episode, "series:grand-line"),
-  media:cast(Episode, Actor),
-  person:name(Actor, ActorName),
-  media:asset(Episode, Asset),
-  asset:codec(Asset, "av1")
-\`);
-
-// Load a full detail page in a single batched call
-const page = await graph.queryMany([
+      "Model titles, episodes, cast, crew, rights windows, and encodings as a living knowledge graph. Add new attributes without migrations, load entire detail pages in one batched queryMany call, and export clean JSON datasets automatically.",
+    why: "Zero-migration metadata · batched queryMany · dataset exports",
+    file: "media-catalog.ts",
+    code: `const page = await graph.queryMany([
   'media:title("film:01", Title)',
   'media:cast("film:01", P), person:name(P, Name)',
-  'media:asset("film:01", A), asset:url(A, Url)',
-], { maxStalenessMs: 60_000 });`,
+  'media:asset("film:01", A), asset:codec(A, "av1")',
+], { maxStalenessMs: 30_000 });`,
   },
   {
     id: "code",
-    label: "Code-quality tooling",
-    title: "Code-graph & code-quality tooling",
+    badge: "DATABASE",
+    badgeTone: "ink",
+    title: "Code-graph & quality tooling",
     summary:
-      "Store repositories, modules, symbols, import graphs, team ownership, and static analysis findings as queryable facts. Trace transitive blast radius in Datalog and project new architectural violations into CI comments or incident queues.",
-    why: "Transitive dependency queries + historical diffs + Worker projections",
-    titleBar: "code-graph.datalog",
-    code: `// Find every entrypoint transitively importing a module
-const violations = await graph.query(\`
-  code:entrypoint(Entry, "client-sdk"),
-  code:imports(Entry, Mod),
-  code:imports(Mod, Dep),
-  code:runtime(Dep, "cloudflare:workers"),
-  code:owner(Entry, Team)
-\`);
+      "Store repositories, modules, symbols, import edges, ownership, and static findings as queryable facts. Trace transitive blast radius in Datalog and project new architectural violations straight into CI comments or triage queues.",
+    why: "Transitive dependency queries · historical diffs · Worker sinks",
+    file: "code-graph.datalog",
+    code: `code:entrypoint(Entry, "client-sdk"),
+code:imports(Entry, Mod),
+code:imports(Mod, Dep),
+code:runtime(Dep, "cloudflare:workers"),
+code:owner(Entry, Team)`,
+  },
+  {
+    id: "realtime",
+    badge: "REAL-TIME",
+    badgeTone: "mint",
+    title: "Collaborative apps & reactive pipelines",
+    summary:
+      "Commit atomic multi-entity updates with idempotent request tokens, carry read tokens across page reloads so users always see their own writes, and fan out matched changes into Workers and Queues with built-in replay and DLQ.",
+    why: "Atomic transactions · causal read tokens · replayable projections",
+    file: "cloudflare.config.ts",
+    code: `projections: {
+  "index-queue": {
+    graph: "catalog",
+    select: { fields: ["media:title", "media:rights"] },
+    sink: { kind: "worker", worker: "catalog-indexer", entrypoint: "CatalogSink" },
+  },
+}`,
+  },
+];
 
-// Project new findings straight into a triage Queue
-// select: { where: 'finding:severity(E, "error")' }
-// sink:   { kind: "worker", worker: "ci-notifier" }`,
+export type ControlPlaneScreen = Readonly<{
+  id: string;
+  label: string;
+  blurb: string;
+  caption: string;
+  src: string;
+  alt: string;
+}>;
+
+export const SCREENS: readonly ControlPlaneScreen[] = [
+  {
+    id: "graphs",
+    label: "Graphs",
+    blurb: "Inspect every graph, fact count, and live status in one click.",
+    caption: "Live immediately after deploy — or right at localhost:8790 during cf dev.",
+    src: "/screens/graphs.png",
+    alt: "FateDB Console graphs overview listing graphs, fact counts, and status",
+  },
+  {
+    id: "playground",
+    label: "Playground",
+    blurb: "Run multi-hop Datalog queries interactively and save favorites.",
+    caption: "Evaluate conjunctive Datalog across one or multiple graphs with instant row inspection.",
+    src: "/screens/playground.png",
+    alt: "FateDB Console Datalog query playground returning 1,000 rows in 49 ms",
+  },
+  {
+    id: "schema",
+    label: "Schema",
+    blurb: "Browse observed classes, fields, and value types without DDL.",
+    caption: "Inspect live observed schemas alongside declared schema:* rules and fit diagnostics.",
+    src: "/screens/schema.png",
+    alt: "FateDB Console schema browser showing entity classes, fields, and value types",
+  },
+  {
+    id: "agents",
+    label: "Agents (MCP)",
+    blurb: "Connect Claude Code, Codex, pi, and OpenCode over /mcp.",
+    caption: "Copy-paste MCP onboarding with sandboxed read-only execution scoped to your grants.",
+    src: "/screens/agents.png",
+    alt: "FateDB Console MCP agent onboarding screen showing claude mcp add command and typed sandbox API",
+  },
+  {
+    id: "observability",
+    label: "Observability",
+    blurb: "Watch queries/s, p50/p99 latency, and write throughput live.",
+    caption: "Built-in per-graph and per-client latency and traffic telemetry with zero external setup.",
+    src: "/screens/observability.png",
+    alt: "FateDB Console observability dashboard showing requests per second and p99 latency charts",
+  },
+];
+
+export type ProofStat = Readonly<{
+  value: string;
+  label: string;
+  detail: string;
+}>;
+
+export const PROOF_STATS: readonly ProofStat[] = [
+  {
+    value: "0",
+    label: "Wrong answers in 2.57M checks",
+    detail: "Verified live on Cloudflare against a 1.56M-fact graph from 250 to 8,000 queries/s.",
+  },
+  {
+    value: "78 + 5",
+    label: "Z3 & Lean 4 formal proofs",
+    detail: "78 Z3-proved distributed state machines plus 5 kernel-checked Lean 4 modules (0 sorry).",
+  },
+  {
+    value: "164",
+    label: "Automated safety rules",
+    detail: "Static architectural, security, and runtime-boundary invariants enforced on every commit.",
+  },
+];
+
+export type FaqItem = Readonly<{
+  question: string;
+  answer: string;
+}>;
+
+export const FAQ_ITEMS: readonly FaqItem[] = [
+  {
+    question: "What is FateDB?",
+    answer:
+      "FateDB is a serverless graph database built natively for Cloudflare Workers. It stores immutable typed facts with provenance, answers multi-hop Datalog queries in single-digit milliseconds, streams reactive projections, and includes a private web Control Plane and sandboxed /mcp endpoint — all deployed as a single Worker inside your own Cloudflare account.",
+  },
+  {
+    question: "If FateDB uses object storage heavily, won't my bill skyrocket?",
+    answer:
+      "No — object storage is usually the cheapest part of FateDB. Egress is $0, hot reads are absorbed by three layers of caching (an in-isolate query cache, 32 MiB of immutable header/block LRU caches, and Cloudflare's data-center-local Cache API with 7-day immutable TTLs plus byte-range block pruning), and writes commit locally first before batching into packed multi-bucket flushes. When idle, FateDB runs zero alarms and zero object-storage operations.",
+  },
+  {
+    question: "Do I need to define a schema upfront?",
+    answer:
+      "No. You can write facts immediately with zero migrations and inspect the observed schema live in milliseconds. Whenever you want stronger structure or Console diagnostics, you can declare classes, domains, ranges, and functional constraints as ordinary schema:* facts.",
+  },
+  {
+    question: "How do local development and testing work?",
+    answer:
+      "Define one localDb = devInstance({ name, grants, seed }) and pass it to fatedbVite(localDb) in vite.config.ts and fatedbTest(localDb) in vitest.config.ts. Running cf dev automatically boots your app, local FateDB, the Control Plane (localhost:8790), and /mcp with auto-created and seeded graphs — and zero dev code ever enters cf build or cf deploy.",
+  },
+  {
+    question: "How do AI agents connect safely?",
+    answer:
+      "Every deployed FateDB instance (and local cf dev session) exposes a code-first /mcp endpoint. Agents run short JavaScript queries against a typed read-only API inside an isolated sandbox with no outbound network, strictly scoped to the per-graph grants you configure. In production, both the Control Plane and /mcp sit behind Cloudflare Access.",
+  },
+  {
+    question: "Can I self-host FateDB? How is it licensed?",
+    answer:
+      "Self-hosting in your own Cloudflare account is the default — run bunx fatedb create my-db && bun run deploy and you own the Worker, storage, domain, and access policies completely. FateDB is open source under the MIT license.",
   },
 ];
