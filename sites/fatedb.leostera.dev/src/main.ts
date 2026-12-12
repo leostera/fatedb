@@ -1,4 +1,5 @@
 import "./styles.css";
+import { mountThreeBodyLooms } from "./loom";
 
 // Copy buttons with ephemeral toast feedback (strict CSP safe — no inline styles).
 for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")) {
@@ -31,6 +32,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-copy]")
 
 // Accessible nested-safe tablists with arrow-key navigation.
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+mountThreeBodyLooms(reducedMotion);
 const recordingPlayers = new WeakMap<HTMLElement, () => void>();
 
 for (const panel of document.querySelectorAll<HTMLElement>("[data-recording]")) {

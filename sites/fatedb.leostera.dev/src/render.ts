@@ -27,62 +27,14 @@ export function esc(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function renderMark(className = "brand-mark"): string {
-  return `<svg class="${className}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path d="M9.1 6.5H14.9M6.5 9.1V14.9M8.5 15.6L15.6 8.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
-    <circle cx="6.5" cy="6.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
-    <circle cx="17.5" cy="6.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
-    <circle cx="6.5" cy="17.5" r="2.6" stroke="currentColor" stroke-width="2.2"/>
-  </svg>`;
+function renderMark(kind: "nav" | "footer" = "nav"): string {
+  return `<canvas class="brand-loom brand-loom-${kind}" data-loom="${kind}" width="64" height="64" aria-hidden="true"></canvas>`;
 }
 
 function renderHeroConstellation(): string {
-  // Subtle geometric dot-matrix edge/graph lattice echoing SurrealDB's Earth field,
-  // tailored to FateDB's edge knowledge graph (zero inline styles).
-  const nodes: ReadonlyArray<readonly [number, number, string, boolean]> = [
-    [120, 74, "LHR · 6 ms", true],
-    [290, 128, "FRA · 7 ms", false],
-    [195, 224, "SJC · 6 ms", true],
-    [390, 206, "NRT · 7 ms", false],
-    [280, 318, "IAD · 6 ms", false],
-    [438, 102, "SIN · 7 ms", false],
-  ];
-  const edges: ReadonlyArray<readonly [number, number]> = [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-    [1, 3],
-    [2, 4],
-    [3, 4],
-    [1, 5],
-    [3, 5],
-  ];
-
-  const edgeSvg = edges
-    .map(([a, b]) => {
-      const from = nodes[a];
-      const to = nodes[b];
-      if (!from || !to) return "";
-      return `<line class="constellation-edge" x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}"/>`;
-    })
-    .join("");
-
-  const nodeSvg = nodes
-    .map(([x, y, tag, highlight]) => {
-      const cls = highlight ? "constellation-node is-accent" : "constellation-node";
-      return `<g class="${cls}">
-        <circle class="constellation-halo" cx="${x}" cy="${y}" r="${highlight ? 14 : 10}"/>
-        <circle class="constellation-dot" cx="${x}" cy="${y}" r="${highlight ? 4.5 : 3.5}"/>
-        <rect class="constellation-pill" x="${x + 10}" y="${y - 11}" width="78" height="20" rx="4"/>
-        <text class="constellation-label" x="${x + 17}" y="${y + 3}">${esc(tag)}</text>
-      </g>`;
-    })
-    .join("");
-
-  return `<svg class="hero-constellation" viewBox="0 0 540 380" fill="none" aria-hidden="true">
-    ${edgeSvg}
-    ${nodeSvg}
-  </svg>`;
+  // Live 3-body-problem 3-node graph canvas (entity / field / value orbiting in a Chenciner-Montgomery
+  // figure-8 choreography with woven trails and live edges).
+  return `<canvas class="hero-constellation" data-loom="hero" width="960" height="720" aria-hidden="true"></canvas>`;
 }
 
 function renderProofStrip(proofs: readonly HeroProof[]): string {
@@ -115,7 +67,7 @@ function renderNav(): string {
   return `<header class="site-nav">
     <div class="container nav-inner">
       <a class="nav-brand" href="#top" aria-label="FateDB home">
-        ${renderMark("brand-mark")}
+        ${renderMark("nav")}
         <span class="brand-word">fatedb</span>
       </a>
       <nav class="nav-links" aria-label="Primary">
@@ -652,7 +604,7 @@ function renderClosingAndFooter(): string {
 
       <footer class="site-footer">
         <div class="footer-left">
-          <span class="footer-brand">${renderMark("brand-mark-sm")} <strong>fatedb</strong></span>
+          <span class="footer-brand">${renderMark("footer")} <strong>fatedb</strong></span>
           <span class="footer-credit">built with &lt;3 by <a href="${esc(LINKS.author)}" target="_blank" rel="noopener noreferrer">@leostera</a> at <a href="${esc(LINKS.cloudflare)}" target="_blank" rel="noopener noreferrer">@cloudflare</a></span>
         </div>
         <div class="footer-right">

@@ -31,8 +31,9 @@ describe("fatedb.leostera.dev", () => {
     expect(llmsTxt).toContain("/setup.md");
 
     const logoSvg = readFileSync(new URL("../public/fatedb.svg", import.meta.url), "utf8");
-    expect(logoSvg).toContain("#066B4F");
-    expect(logoSvg).toContain("#46F0B4");
+    expect(logoSvg).toContain("#4B1ED4");
+    expect(logoSvg).toContain("#C4B0FF");
+    expect(logoSvg).toContain("#7AE2BE");
 
     expect(existsSync(new URL("../public/paper.pdf", import.meta.url))).toBe(true);
     for (const agent of AGENTS) {
@@ -105,6 +106,9 @@ describe("fatedb.leostera.dev", () => {
     expect(html).not.toContain("DO + R2");
     expect(html).toContain("onepiece.leostera.dev");
     expect(html).toContain("Replay");
+    expect(html).toContain('data-loom="nav"');
+    expect(html).toContain('data-loom="hero"');
+    expect(html).toContain('data-loom="footer"');
   });
 
   it("enforces a strict same-origin CSP without blocking site scripts", () => {

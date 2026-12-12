@@ -7,26 +7,27 @@
 }
 
 :root {
-  --emerald: #066b4f;
-  --emerald-deep: #044f3a;
-  --emerald-mid: #0b8260;
-  --mint: #46f0b4;
-  --mint-soft: rgba(70, 240, 180, 0.16);
-  --mint-ink: #042117;
+  --emerald: #4b1ed4;
+  --emerald-deep: #3613a3;
+  --emerald-mid: #6338eb;
+  --mint: #7ae2be;
+  --lavender: #c4b0ff;
+  --mint-soft: rgba(157, 123, 255, 0.2);
+  --mint-ink: #0c0a18;
 
   --white: #ffffff;
-  --chalk: #f3f7f5;
-  --ink: #0b1411;
-  --ink-body: #2d4039;
-  --ink-muted: #5a6e67;
-  --line: #dbe5e0;
+  --chalk: #f5f3fc;
+  --ink: #100e1b;
+  --ink-body: #312d45;
+  --ink-muted: #635d80;
+  --line: #e2ddf0;
 
-  --obsidian: #0b1311;
-  --obsidian-alt: #0f1a17;
-  --obsidian-card: #13211d;
-  --dark-ink: #eff7f4;
-  --dark-muted: #95b0a7;
-  --dark-line: rgba(239, 247, 244, 0.12);
+  --obsidian: #0c0b14;
+  --obsidian-alt: #12101f;
+  --obsidian-card: #171528;
+  --dark-ink: #f2f0fa;
+  --dark-muted: #9e98ba;
+  --dark-line: rgba(242, 240, 250, 0.12);
 
   --font-display: "Bricolage Grotesque", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
@@ -142,7 +143,7 @@ summary:focus-visible {
 }
 
 .pill-white:hover {
-  background: #ecfaf4;
+  background: #f1ecff;
 }
 
 .pill-outline {
@@ -166,12 +167,12 @@ summary:focus-visible {
 }
 
 .pill-mint {
-  background: var(--mint);
-  color: var(--mint-ink);
+  background: #c4b0ff;
+  color: #130b2e;
 }
 
 .pill-mint:hover {
-  background: #6bf5c4;
+  background: #d8caff;
 }
 
 .pill-dark-outline {
@@ -237,7 +238,7 @@ summary:focus-visible {
 
 .hero {
   position: relative;
-  background: linear-gradient(155deg, #077456 0%, var(--emerald) 55%, #045941 100%);
+  background: linear-gradient(155deg, #3e16bc 0%, var(--emerald) 52%, #290e82 100%);
   color: #ffffff;
   overflow: hidden;
   padding-bottom: clamp(44px, 6vw, 68px);
@@ -274,16 +275,19 @@ summary:focus-visible {
   color: #ffffff;
 }
 
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  color: var(--mint);
+.brand-loom {
+  display: block;
+  flex-shrink: 0;
 }
 
-.brand-mark-sm {
-  width: 20px;
-  height: 20px;
-  color: var(--mint);
+.brand-loom-nav {
+  width: 32px;
+  height: 32px;
+}
+
+.brand-loom-footer {
+  width: 24px;
+  height: 24px;
 }
 
 .brand-word {
@@ -343,49 +347,19 @@ summary:focus-visible {
 
 .hero-constellation {
   position: absolute;
-  right: -24px;
-  top: 0;
-  width: min(520px, 46vw);
+  right: -28px;
+  top: -18px;
+  width: min(540px, 47vw);
   height: auto;
-  pointer-events: none;
-  opacity: 0.92;
+  aspect-ratio: 4 / 3;
+  display: block;
+  opacity: 0.96;
 }
 
 @media (max-width: 1020px) {
   .hero-constellation {
     display: none;
   }
-}
-
-.constellation-edge {
-  stroke: rgba(255, 255, 255, 0.28);
-  stroke-width: 1.25;
-  stroke-dasharray: 3 4;
-}
-
-.constellation-halo {
-  fill: rgba(70, 240, 180, 0.14);
-}
-
-.constellation-dot {
-  fill: #ffffff;
-}
-
-.constellation-node.is-accent .constellation-dot {
-  fill: var(--mint);
-}
-
-.constellation-pill {
-  fill: rgba(4, 38, 28, 0.62);
-  stroke: rgba(255, 255, 255, 0.22);
-  stroke-width: 1;
-}
-
-.constellation-label {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  fill: #e8fbf3;
-  letter-spacing: 0.02em;
 }
 
 .hero-tabs {
@@ -447,7 +421,7 @@ summary:focus-visible {
 .hero-cmd-box {
   max-width: 680px;
   border-radius: var(--radius-md);
-  background: rgba(3, 36, 26, 0.42);
+  background: rgba(16, 8, 44, 0.44);
   border: 1px solid rgba(255, 255, 255, 0.22);
   overflow: hidden;
   backdrop-filter: blur(8px);
@@ -456,7 +430,7 @@ summary:focus-visible {
 .hero-cmd-tabs {
   display: flex;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(3, 36, 26, 0.28);
+  background: rgba(16, 8, 44, 0.3);
 }
 
 .hero-cmd-tab {
@@ -475,7 +449,7 @@ summary:focus-visible {
 }
 
 .hero-cmd-tab[aria-selected="true"] {
-  background: rgba(70, 240, 180, 0.16);
+  background: rgba(196, 176, 255, 0.18);
   color: var(--mint);
 }
 
@@ -577,7 +551,7 @@ summary:focus-visible {
 
 .hero-terminal {
   border-radius: var(--radius-md);
-  background: rgba(5, 24, 18, 0.72);
+  background: rgba(12, 9, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.2);
   overflow: hidden;
   backdrop-filter: blur(8px);
@@ -883,11 +857,11 @@ summary:focus-visible {
 }
 
 .bar-p99 {
-  fill: #cce4da;
+  fill: #dfd5ff;
 }
 
 .bar-p95 {
-  fill: #7dc7aa;
+  fill: #9d7bff;
 }
 
 .bar-p50 {
@@ -933,11 +907,11 @@ summary:focus-visible {
 }
 
 .swatch-p95 {
-  background: #7dc7aa;
+  background: #9d7bff;
 }
 
 .swatch-p99 {
-  background: #cce4da;
+  background: #dfd5ff;
 }
 
 .legend-note {
@@ -1017,13 +991,13 @@ summary:focus-visible {
 .sim-cell {
   height: 14px;
   border-radius: 3px;
-  background: #dce7e2;
+  background: #e3ddf4;
   transition: background-color 180ms ease;
 }
 
 .sim-cell.is-on {
   background: var(--emerald);
-  box-shadow: inset 0 0 0 1px rgba(70, 240, 180, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(196, 176, 255, 0.45);
 }
 
 .sim-metrics {
@@ -1131,25 +1105,25 @@ summary:focus-visible {
 }
 
 .stack-tier-emerald .stack-tile:nth-child(2) {
-  background: #077657;
+  background: #592be0;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(3) {
-  background: #098261;
+  background: #693beb;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(4) {
-  background: #0b8f6b;
+  background: #7b50f2;
 }
 
 .stack-tier-emerald .stack-tile span {
-  color: rgba(255, 255, 255, 0.8);
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .stack-tier-mint .stack-tile {
-  background: #dff5ec;
+  background: #ebe4ff;
   color: var(--ink);
-  border: 1px solid #c2e7d8;
+  border: 1px solid #d5c7fc;
 }
 
 .stack-tier-mint .stack-tile span {
@@ -1329,13 +1303,13 @@ summary:focus-visible {
   background: var(--obsidian);
   border-radius: var(--radius-md);
   overflow: hidden;
-  border: 1px solid #1d322b;
+  border: 1px solid #262142;
 }
 
 .code-frame-bar {
   padding: 8px 14px;
-  background: #11201b;
-  border-bottom: 1px solid rgba(239, 247, 244, 0.08);
+  background: #141226;
+  border-bottom: 1px solid rgba(242, 240, 250, 0.08);
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--dark-muted);
@@ -1351,7 +1325,7 @@ summary:focus-visible {
   font-family: var(--font-mono);
   font-size: 12.5px;
   line-height: 1.6;
-  color: #e4f5ee;
+  color: #ebe7fa;
 }
 
 /* ==========================================================================
@@ -1379,7 +1353,7 @@ summary:focus-visible {
 }
 
 .px-mid {
-  fill: #7f978e;
+  fill: #8d84ad;
 }
 
 /* ==========================================================================
@@ -1421,18 +1395,18 @@ summary:focus-visible {
 }
 
 .surface-card:hover {
-  border-color: rgba(70, 240, 180, 0.45);
+  border-color: rgba(196, 176, 255, 0.5);
 }
 
 .surface-card[aria-selected="true"] {
-  border-color: var(--mint);
-  background: #162b25;
+  border-color: var(--lavender);
+  background: #201c3a;
 }
 
 .surface-num {
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--mint);
+  color: var(--lavender);
 }
 
 .surface-card strong {
@@ -1466,7 +1440,7 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 12px;
   padding: 11px 16px;
-  background: #0d1714;
+  background: #100e1c;
   border-bottom: 1px solid var(--dark-line);
   font-family: var(--font-mono);
   font-size: 11.5px;
@@ -1541,7 +1515,7 @@ summary:focus-visible {
   font-size: clamp(2rem, 3.2vw, 2.75rem);
   font-weight: 600;
   letter-spacing: -0.04em;
-  color: var(--mint);
+  color: var(--lavender);
   line-height: 1.05;
   margin-bottom: 6px;
 }
@@ -1579,9 +1553,9 @@ summary:focus-visible {
 }
 
 .mint-mark {
-  background: var(--mint);
-  color: var(--mint-ink);
-  padding: 1px 6px;
+  background: #9d7bff;
+  color: #ffffff;
+  padding: 1px 7px;
   border-radius: 4px;
   font-weight: 600;
 }
@@ -1684,8 +1658,8 @@ summary:focus-visible {
 }
 
 .closing-box {
-  background: linear-gradient(155deg, #0b2c22 0%, var(--obsidian-card) 65%);
-  border: 1px solid rgba(70, 240, 180, 0.22);
+  background: linear-gradient(155deg, #21144d 0%, var(--obsidian-card) 65%);
+  border: 1px solid rgba(196, 176, 255, 0.24);
   border-radius: var(--radius-lg);
   padding: clamp(28px, 4.5vw, 52px);
   margin-bottom: 48px;
@@ -1704,7 +1678,7 @@ summary:focus-visible {
   gap: 12px;
   padding: 12px 14px;
   border-radius: var(--radius-md);
-  background: rgba(6, 18, 14, 0.72);
+  background: rgba(10, 8, 22, 0.72);
   border: 1px solid var(--dark-line);
 }
 
@@ -1717,7 +1691,7 @@ summary:focus-visible {
   padding: 3px 7px;
   border-radius: 4px;
   background: var(--mint-soft);
-  color: var(--mint);
+  color: var(--lavender);
 }
 
 .closing-cmd code {

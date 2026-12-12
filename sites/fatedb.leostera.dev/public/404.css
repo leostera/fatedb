@@ -1,7 +1,7 @@
 :root {
   color-scheme: dark;
-  background: #0b1311;
-  color: #eff7f4;
+  background: #0c0b14;
+  color: #f2f0fa;
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 body {
@@ -24,13 +24,13 @@ body {
   margin: 0 0 8px;
   font-size: 48px;
   letter-spacing: -2px;
-  color: #46f0b4;
+  color: #c4b0ff;
 }
 .nf p {
   margin: 0 0 18px;
-  color: #95b0a7;
+  color: #9e98ba;
 }
 .nf a {
-  color: #eff7f4;
+  color: #f2f0fa;
   text-underline-offset: 4px;
 }
