@@ -7,24 +7,24 @@
 }
 
 :root {
-  --emerald: #2e1082;
-  --emerald-deep: #1d0957;
-  --emerald-mid: #431ba8;
+  --emerald: #240b54;
+  --emerald-deep: #140630;
+  --emerald-mid: #351278;
   --mint: #7ae2be;
   --lavender: #c4b0ff;
-  --mint-soft: rgba(157, 123, 255, 0.2);
-  --mint-ink: #0a0714;
+  --mint-soft: rgba(169, 138, 255, 0.2);
+  --mint-ink: #080412;
 
   --white: #ffffff;
-  --chalk: #f5f2fb;
-  --ink: #0e0a1a;
-  --ink-body: #2d2742;
-  --ink-muted: #5d557a;
-  --line: #dfd9ee;
+  --chalk: #f6f3fb;
+  --ink: #0d0818;
+  --ink-body: #2c2440;
+  --ink-muted: #5d5278;
+  --line: #e0d9ee;
 
-  --obsidian: #090712;
-  --obsidian-alt: #0e0b1c;
-  --obsidian-card: #141026;
+  --obsidian: #07040f;
+  --obsidian-alt: #0c071a;
+  --obsidian-card: #120b26;
   --dark-ink: #f2f0fa;
   --dark-muted: #9e98ba;
   --dark-line: rgba(242, 240, 250, 0.12);
@@ -238,7 +238,7 @@ summary:focus-visible {
 
 .hero {
   position: relative;
-  background: linear-gradient(155deg, #270d6e 0%, #311188 48%, #160642 100%);
+  background: linear-gradient(155deg, #1a083d 0%, #220b4f 46%, #0d0421 100%);
   color: #ffffff;
   overflow: hidden;
   padding-bottom: clamp(44px, 6vw, 68px);
@@ -861,7 +861,7 @@ summary:focus-visible {
 }
 
 .bar-p95 {
-  fill: #7c5ae6;
+  fill: #6f46cc;
 }
 
 .bar-p50 {
@@ -907,7 +907,7 @@ summary:focus-visible {
 }
 
 .swatch-p95 {
-  background: #7c5ae6;
+  background: #6f46cc;
 }
 
 .swatch-p99 {
@@ -1105,15 +1105,15 @@ summary:focus-visible {
 }
 
 .stack-tier-emerald .stack-tile:nth-child(2) {
-  background: #3a169b;
+  background: #2e106b;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(3) {
-  background: #4920b5;
+  background: #3a1685;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(4) {
-  background: #5a2ecf;
+  background: #491fa1;
 }
 
 .stack-tier-emerald .stack-tile span {
@@ -1658,7 +1658,7 @@ summary:focus-visible {
 }
 
 .closing-box {
-  background: linear-gradient(155deg, #1b0d45 0%, var(--obsidian-card) 65%);
+  background: linear-gradient(155deg, #19083b 0%, var(--obsidian-card) 65%);
   border: 1px solid rgba(196, 176, 255, 0.24);
   border-radius: var(--radius-lg);
   padding: clamp(28px, 4.5vw, 52px);

@@ -31,7 +31,7 @@ describe("fatedb.leostera.dev", () => {
     expect(llmsTxt).toContain("/setup.md");
 
     const logoSvg = readFileSync(new URL("../public/fatedb.svg", import.meta.url), "utf8");
-    expect(logoSvg).toContain("#2E1082");
+    expect(logoSvg).toContain("#220B4F");
     expect(logoSvg).toContain("#C4B0FF");
     expect(logoSvg).toContain("#7AE2BE");
 

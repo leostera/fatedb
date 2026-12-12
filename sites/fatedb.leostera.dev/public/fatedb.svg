@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#2E1082"/>
+  <rect width="128" height="128" rx="28" fill="#220B4F"/>
   <rect x="2" y="2" width="124" height="124" rx="26" stroke="#C4B0FF" stroke-opacity="0.32" stroke-width="4"/>
   <!-- Three-body orbital trails -->
   <ellipse cx="64" cy="64" rx="38" ry="20" transform="rotate(-28 64 64)" stroke="#C4B0FF" stroke-opacity="0.32" stroke-width="3.5"/>
