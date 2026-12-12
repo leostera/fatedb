@@ -28,7 +28,7 @@ export function esc(value: string): string {
 }
 
 function renderMark(kind: "nav" | "footer" = "nav"): string {
-  return `<canvas class="brand-loom brand-loom-${kind}" data-loom="${kind}" width="64" height="64" aria-hidden="true"></canvas>`;
+  return `<canvas class="brand-loom brand-loom-${kind}" data-loom="${kind}" width="96" height="96" aria-hidden="true"></canvas>`;
 }
 
 function renderHeroConstellation(): string {

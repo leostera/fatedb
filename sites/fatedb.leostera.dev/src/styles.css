@@ -7,24 +7,24 @@
 }
 
 :root {
-  --emerald: #4b1ed4;
-  --emerald-deep: #3613a3;
-  --emerald-mid: #6338eb;
+  --emerald: #2e1082;
+  --emerald-deep: #1d0957;
+  --emerald-mid: #431ba8;
   --mint: #7ae2be;
   --lavender: #c4b0ff;
   --mint-soft: rgba(157, 123, 255, 0.2);
-  --mint-ink: #0c0a18;
+  --mint-ink: #0a0714;
 
   --white: #ffffff;
-  --chalk: #f5f3fc;
-  --ink: #100e1b;
-  --ink-body: #312d45;
-  --ink-muted: #635d80;
-  --line: #e2ddf0;
+  --chalk: #f5f2fb;
+  --ink: #0e0a1a;
+  --ink-body: #2d2742;
+  --ink-muted: #5d557a;
+  --line: #dfd9ee;
 
-  --obsidian: #0c0b14;
-  --obsidian-alt: #12101f;
-  --obsidian-card: #171528;
+  --obsidian: #090712;
+  --obsidian-alt: #0e0b1c;
+  --obsidian-card: #141026;
   --dark-ink: #f2f0fa;
   --dark-muted: #9e98ba;
   --dark-line: rgba(242, 240, 250, 0.12);
@@ -238,7 +238,7 @@ summary:focus-visible {
 
 .hero {
   position: relative;
-  background: linear-gradient(155deg, #3e16bc 0%, var(--emerald) 52%, #290e82 100%);
+  background: linear-gradient(155deg, #270d6e 0%, #311188 48%, #160642 100%);
   color: #ffffff;
   overflow: hidden;
   padding-bottom: clamp(44px, 6vw, 68px);
@@ -861,7 +861,7 @@ summary:focus-visible {
 }
 
 .bar-p95 {
-  fill: #9d7bff;
+  fill: #7c5ae6;
 }
 
 .bar-p50 {
@@ -907,7 +907,7 @@ summary:focus-visible {
 }
 
 .swatch-p95 {
-  background: #9d7bff;
+  background: #7c5ae6;
 }
 
 .swatch-p99 {
@@ -1105,15 +1105,15 @@ summary:focus-visible {
 }
 
 .stack-tier-emerald .stack-tile:nth-child(2) {
-  background: #592be0;
+  background: #3a169b;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(3) {
-  background: #693beb;
+  background: #4920b5;
 }
 
 .stack-tier-emerald .stack-tile:nth-child(4) {
-  background: #7b50f2;
+  background: #5a2ecf;
 }
 
 .stack-tier-emerald .stack-tile span {
@@ -1658,7 +1658,7 @@ summary:focus-visible {
 }
 
 .closing-box {
-  background: linear-gradient(155deg, #21144d 0%, var(--obsidian-card) 65%);
+  background: linear-gradient(155deg, #1b0d45 0%, var(--obsidian-card) 65%);
   border: 1px solid rgba(196, 176, 255, 0.24);
   border-radius: var(--radius-lg);
   padding: clamp(28px, 4.5vw, 52px);

@@ -1,5 +1,7 @@
 // Real Velocity-Verlet 3-body gravitational choreography (Chenciner–Montgomery figure-8 orbit)
 // rendered as a 3-node connected FateDB fact graph on HTML5 Canvas.
+// Both the nav/footer icon marks and the hero showcase render the exact same live 3-body graph
+// with fading figure-8 orbital trails, distance-weighted edges, and glowing nodes.
 
 type Vec2 = { x: number; y: number };
 
@@ -12,7 +14,8 @@ type Body = {
   ay: number;
   color: string;
   label: string;
-  trail: Vec2[];
+  // Physics-space history (rotated with current orbital angle at draw time)
+  history: Vec2[];
 };
 
 const NODE_COLORS = ["#FFFFFF", "#C4B0FF", "#7AE2BE"] as const;
@@ -22,9 +25,9 @@ function createFigureEightBodies(): [Body, Body, Body] {
   const vx1 = 0.466203685;
   const vy1 = 0.43236573;
   const bodies: [Body, Body, Body] = [
-    { x: -0.97000436, y: 0.24308753, vx: vx1, vy: vy1, ax: 0, ay: 0, color: NODE_COLORS[0], label: NODE_LABELS[0], trail: [] },
-    { x: 0.97000436, y: -0.24308753, vx: vx1, vy: vy1, ax: 0, ay: 0, color: NODE_COLORS[1], label: NODE_LABELS[1], trail: [] },
-    { x: 0, y: 0, vx: -2 * vx1, vy: -2 * vy1, ax: 0, ay: 0, color: NODE_COLORS[2], label: NODE_LABELS[2], trail: [] },
+    { x: -0.97000436, y: 0.24308753, vx: vx1, vy: vy1, ax: 0, ay: 0, color: NODE_COLORS[0], label: NODE_LABELS[0], history: [] },
+    { x: 0.97000436, y: -0.24308753, vx: vx1, vy: vy1, ax: 0, ay: 0, color: NODE_COLORS[1], label: NODE_LABELS[1], history: [] },
+    { x: 0, y: 0, vx: -2 * vx1, vy: -2 * vy1, ax: 0, ay: 0, color: NODE_COLORS[2], label: NODE_LABELS[2], history: [] },
   ];
   computeAccelerations(bodies);
   return bodies;
@@ -80,42 +83,61 @@ function projectPoint(x: number, y: number, angle: number, cx: number, cy: numbe
   };
 }
 
-function drawHeroFrame(
+function trailStroke(color: string, alpha: number): string {
+  if (color === "#7AE2BE") return `rgba(122, 226, 190, ${alpha.toFixed(3)})`;
+  if (color === "#C4B0FF") return `rgba(196, 176, 255, ${alpha.toFixed(3)})`;
+  return `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
+}
+
+function drawThreeBodyGraph(
   ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   bodies: readonly Body[],
   angle: number,
+  options: {
+    cx: number;
+    cy: number;
+    scale: number;
+    trailWidth: number;
+    trailAlpha: number;
+    edgeWidth: number;
+    haloRadius: number;
+    nodeRadius: number;
+    nodeStroke: number;
+    showRing: boolean;
+    showLabels: boolean;
+  },
 ): void {
   ctx.clearRect(0, 0, w, h);
-  const cx = w * 0.52;
-  const cy = h * 0.49;
-  const scale = Math.min(w, h) * 0.34;
+  const { cx, cy, scale } = options;
 
-  // Faint orbital reference ring
   ctx.save();
-  ctx.strokeStyle = "rgba(196, 176, 255, 0.14)";
-  ctx.lineWidth = 1.2;
-  ctx.setLineDash([4, 7]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, scale * 1.12, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.setLineDash([]);
+  if (options.showRing) {
+    ctx.strokeStyle = "rgba(196, 176, 255, 0.14)";
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([4, 7]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, scale * 1.12, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
 
-  // Draw fading orbital trails
+  // Draw fading figure-8 orbital trails (identical physics trajectory across icon & hero)
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
   for (const b of bodies) {
-    if (b.trail.length < 2) continue;
-    for (let i = 1; i < b.trail.length; i += 1) {
-      const p0 = b.trail[i - 1];
-      const p1 = b.trail[i];
-      if (!p0 || !p1) continue;
-      const alpha = (i / b.trail.length) * 0.56;
-      ctx.strokeStyle = b.color === "#7AE2BE"
-        ? `rgba(122, 226, 190, ${alpha.toFixed(3)})`
-        : b.color === "#C4B0FF"
-          ? `rgba(196, 176, 255, ${alpha.toFixed(3)})`
-          : `rgba(255, 255, 255, ${alpha.toFixed(3)})`;
-      ctx.lineWidth = 2.8;
+    const len = b.history.length;
+    if (len < 2) continue;
+    for (let i = 1; i < len; i += 1) {
+      const h0 = b.history[i - 1];
+      const h1 = b.history[i];
+      if (!h0 || !h1) continue;
+      const p0 = projectPoint(h0.x, h0.y, angle, cx, cy, scale);
+      const p1 = projectPoint(h1.x, h1.y, angle, cx, cy, scale);
+      const alpha = (i / len) * options.trailAlpha;
+      ctx.strokeStyle = trailStroke(b.color, alpha);
+      ctx.lineWidth = options.trailWidth;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
@@ -125,112 +147,68 @@ function drawHeroFrame(
 
   const pts = bodies.map((b) => projectPoint(b.x, b.y, angle, cx, cy, scale));
 
-  // Connecting graph edges between all 3 bodies
+  // Distance-weighted connecting edges between all 3 nodes
   for (let i = 0; i < pts.length; i += 1) {
     const a = pts[i];
     const b = pts[(i + 1) % pts.length];
     if (!a || !b) continue;
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
-    const alpha = Math.max(0.24, Math.min(0.82, 1.05 - dist / (scale * 2.4)));
+    const alpha = Math.max(0.28, Math.min(0.88, 1.08 - dist / (scale * 2.4)));
     ctx.strokeStyle = `rgba(235, 228, 255, ${alpha.toFixed(3)})`;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = options.edgeWidth;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.stroke();
   }
 
-  // Draw 3 nodes + crisp pill tags
-  ctx.font = '600 18px "JetBrains Mono", ui-monospace, Menlo, monospace';
+  // Luminous 3 nodes (+ floating pills on hero)
+  if (options.showLabels) {
+    ctx.font = '600 18px "JetBrains Mono", ui-monospace, Menlo, monospace';
+  }
   for (let i = 0; i < bodies.length; i += 1) {
     const body = bodies[i];
     const pt = pts[i];
     if (!body || !pt) continue;
 
-    // Soft outer halo
     ctx.fillStyle = body.color === "#7AE2BE"
-      ? "rgba(122, 226, 190, 0.22)"
-      : "rgba(196, 176, 255, 0.22)";
+      ? "rgba(122, 226, 190, 0.25)"
+      : "rgba(196, 176, 255, 0.25)";
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 24, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, options.haloRadius, 0, Math.PI * 2);
     ctx.fill();
 
-    // Node core
     ctx.fillStyle = body.color;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, 10.5, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, options.nodeRadius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
+    if (options.nodeStroke > 0) {
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.92)";
+      ctx.lineWidth = options.nodeStroke;
+      ctx.stroke();
+    }
 
-    // Crisp pill label
-    const label = body.label;
-    const padX = 11;
-    const textW = ctx.measureText(label).width;
-    const boxW = textW + padX * 2;
-    const boxH = 30;
-    const bx = pt.x + 18;
-    const by = pt.y - boxH / 2;
-    ctx.fillStyle = "rgba(14, 9, 36, 0.72)";
-    ctx.strokeStyle = "rgba(196, 176, 255, 0.34)";
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, boxW, boxH, 7);
-    ctx.fill();
-    ctx.stroke();
+    if (options.showLabels) {
+      const label = body.label;
+      const padX = 11;
+      const textW = ctx.measureText(label).width;
+      const boxW = textW + padX * 2;
+      const boxH = 30;
+      const bx = pt.x + 18;
+      const by = pt.y - boxH / 2;
+      ctx.fillStyle = "rgba(10, 6, 28, 0.78)";
+      ctx.strokeStyle = "rgba(196, 176, 255, 0.36)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 7);
+      ctx.fill();
+      ctx.stroke();
 
-    ctx.fillStyle = body.color;
-    ctx.fillText(label, bx + padX, by + 20.5);
+      ctx.fillStyle = body.color;
+      ctx.fillText(label, bx + padX, by + 20.5);
+    }
   }
   ctx.restore();
-}
-
-function drawIconFrame(
-  ctx: CanvasRenderingContext2D,
-  size: number,
-  bodies: readonly Body[],
-  angle: number,
-): void {
-  ctx.clearRect(0, 0, size, size);
-  const cx = size / 2;
-  const cy = size / 2;
-  const scale = size * 0.35;
-
-  // Faint circular orbit guide
-  ctx.strokeStyle = "rgba(196, 176, 255, 0.3)";
-  ctx.lineWidth = Math.max(1.2, size * 0.028);
-  ctx.beginPath();
-  ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
-  ctx.stroke();
-
-  const pts = bodies.map((b) => projectPoint(b.x, b.y, angle, cx, cy, scale));
-
-  // Crisp connecting edges
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.84)";
-  ctx.lineWidth = Math.max(2.2, size * 0.048);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  for (let i = 0; i < pts.length; i += 1) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    if (!a || !b) continue;
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-  }
-  ctx.stroke();
-
-  // 3 orbiting bodies
-  const r = Math.max(4, size * 0.11);
-  for (let i = 0; i < bodies.length; i += 1) {
-    const body = bodies[i];
-    const pt = pts[i];
-    if (!body || !pt) continue;
-    ctx.fillStyle = body.color;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
 }
 
 export function mountThreeBodyLooms(reducedMotion: boolean): void {
@@ -238,21 +216,15 @@ export function mountThreeBodyLooms(reducedMotion: boolean): void {
   if (canvases.length === 0) return;
 
   const bodies = createFigureEightBodies();
-  // Pre-seed graceful trails for the hero canvas so frame 0 already looks rich and complete.
-  const heroCanvas = canvases.find((c) => c.dataset["loom"] === "hero");
-  const heroW = heroCanvas ? heroCanvas.width : 960;
-  const heroH = heroCanvas ? heroCanvas.height : 720;
-  const heroCx = heroW * 0.52;
-  const heroCy = heroH * 0.49;
-  const heroScale = Math.min(heroW, heroH) * 0.34;
-  const maxTrail = 72;
-
+  const maxTrail = 68;
   let angle = -0.42;
+
+  // Pre-seed smooth figure-8 orbital history so frame 0 already shows rich woven trails.
   for (let i = 0; i < maxTrail; i += 1) {
     for (let s = 0; s < 4; s += 1) stepVerlet(bodies, 0.0045);
     angle += 0.0022;
     for (const b of bodies) {
-      b.trail.push(projectPoint(b.x, b.y, angle, heroCx, heroCy, heroScale));
+      b.history.push({ x: b.x, y: b.y });
     }
   }
 
@@ -272,9 +244,34 @@ export function mountThreeBodyLooms(reducedMotion: boolean): void {
       const ctx = c.getContext("2d");
       if (!ctx) continue;
       if (c.dataset["loom"] === "hero") {
-        drawHeroFrame(ctx, c.width, c.height, bodies, angle);
+        drawThreeBodyGraph(ctx, c.width, c.height, bodies, angle, {
+          cx: c.width * 0.52,
+          cy: c.height * 0.49,
+          scale: Math.min(c.width, c.height) * 0.34,
+          trailWidth: 2.8,
+          trailAlpha: 0.58,
+          edgeWidth: 1.9,
+          haloRadius: 24,
+          nodeRadius: 10.5,
+          nodeStroke: 2.5,
+          showRing: true,
+          showLabels: true,
+        });
       } else {
-        drawIconFrame(ctx, c.width, bodies, angle);
+        const size = c.width;
+        drawThreeBodyGraph(ctx, size, size, bodies, angle, {
+          cx: size / 2,
+          cy: size / 2,
+          scale: size * 0.35,
+          trailWidth: Math.max(2.6, size * 0.036),
+          trailAlpha: 0.68,
+          edgeWidth: Math.max(2.4, size * 0.032),
+          haloRadius: size * 0.14,
+          nodeRadius: size * 0.088,
+          nodeStroke: Math.max(1.5, size * 0.022),
+          showRing: false,
+          showLabels: false,
+        });
       }
     }
   };
@@ -288,7 +285,7 @@ export function mountThreeBodyLooms(reducedMotion: boolean): void {
   const tick = (now: number) => {
     const dtMs = Math.min(40, Math.max(4, now - lastTs));
     lastTs = now;
-    const simDt = (dtMs / 1000) * 0.42 * speedBoost;
+    const simDt = (dtMs / 1000) * 0.44 * speedBoost;
     const substeps = 6;
     const sub = simDt / substeps;
     for (let s = 0; s < substeps; s += 1) {
@@ -297,8 +294,8 @@ export function mountThreeBodyLooms(reducedMotion: boolean): void {
     angle += simDt * 0.14;
 
     for (const b of bodies) {
-      b.trail.push(projectPoint(b.x, b.y, angle, heroCx, heroCy, heroScale));
-      if (b.trail.length > maxTrail) b.trail.shift();
+      b.history.push({ x: b.x, y: b.y });
+      if (b.history.length > maxTrail) b.history.shift();
     }
 
     renderAll();
