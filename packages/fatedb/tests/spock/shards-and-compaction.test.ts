@@ -652,8 +652,20 @@ describe("spock conformance: shards & compaction", () => {
         trace.step("split_shard", { r2_b1_new: true, b1_ref: 2, b1_on_shard0: false, split_done: true });
       });
 
-      // Now shard 0 runs deleteRetired(): deletes `packedName` from R2, while sibling shard 1
-      // still serves b1's live fact from its isolated R2 segment!
+      // Immediately after the split, shard 0 MUST NOT delete `packedName` yet: it must wait for
+      // root manifest confirmation of the post-split layout plus the 60 s reader grace window
+      // (RETIRE_AFTER_MS) so neither the published manifest nor active pre-split readers dangle.
+      await runInDurableObject(s0, async (s: FateIndexShardDO) => {
+        await callInternal<Promise<void>>(s, "deleteRetired");
+      });
+      expect(await testEnv.INDEX.head(packedName)).not.toBeNull();
+
+      // Confirm the post-split manifest on shard 0 (arms retired_at on isolated b1), advance past
+      // RETIRE_AFTER_MS, and run deleteRetired(): now `packedName` is safely deleted from R2 while
+      // sibling shard 1 still serves b1's live fact from its isolated R2 segment!
+      clock.advance(1_100);
+      await runDurableObjectAlarm(s0);
+      clock.advance(65_000);
       await runInDurableObject(s0, async (s: FateIndexShardDO) => {
         await callInternal<Promise<void>>(s, "deleteRetired");
       });
