@@ -263,7 +263,7 @@ export class FateGraphControlDO extends DurableObject<StorageEnv> implements Roo
       || this.graphWatermark(latestLayout) > this.publish.published;
     if (needsPublish) {
       if (this.publish.running !== null) this.publish.running.reported = true;
-      else if (!this.publish.scheduled) await this.schedule(Math.max(Date.now(), this.publish.lastManifestAt + MANIFEST_GAP_MS));
+      else if (!this.publish.scheduled) await this.schedule(this.nextManifestAt(Date.now()));
     }
     if (this.env.SPOCK_TRACE !== undefined) {
       await traceSpock(this.env, input.graph, "root.report", {
@@ -276,6 +276,12 @@ export class FateGraphControlDO extends DurableObject<StorageEnv> implements Roo
       });
     }
     return { watermark: this.publish.published, layout: this.requireLayout(), publishedSeq: this.publish.manifestedSeq.get(input.leaf.prefix) ?? 0 };
+  }
+
+  /** Earliest safe alarm time for the next manifest, immune to backward wall-clock steps. */
+  private nextManifestAt(now: number, minDelayMs = 0): number {
+    const last = this.publish.lastManifestAt > now ? now - MANIFEST_GAP_MS : this.publish.lastManifestAt;
+    return Math.max(now + minDelayMs, last + MANIFEST_GAP_MS);
   }
 
   /**
@@ -310,8 +316,9 @@ export class FateGraphControlDO extends DurableObject<StorageEnv> implements Roo
     this.remember(input.graph);
     const now = Date.now();
     const immediate = input.immediate === true;
-    const publishedSinceStart = this.publish.lastManifestAt > this.scaling.lastStartAt;
-    const elapsed = now - this.scaling.lastStartAt;
+    const lastStart = this.scaling.lastStartAt > now ? 0 : this.scaling.lastStartAt;
+    const publishedSinceStart = this.publish.lastManifestAt > lastStart;
+    const elapsed = now - lastStart;
     const due = input.force === true
       ? true
       : immediate
@@ -561,7 +568,7 @@ export class FateGraphControlDO extends DurableObject<StorageEnv> implements Roo
     const projectionRetry = await this.notifyProjections(publishedLayout);
     // R2 takes one write a second to a key, so the next manifest waits that long after this one.
     if ((run.reported || projectionRetry) && !this.publish.scheduled) {
-      await this.schedule(Math.max(Date.now() + 100, this.publish.lastManifestAt + MANIFEST_GAP_MS));
+      await this.schedule(this.nextManifestAt(Date.now(), 100));
     }
     this.notifyPartitions(publishedLayout);
   }
@@ -600,7 +607,8 @@ export class FateGraphControlDO extends DurableObject<StorageEnv> implements Roo
 
   /** Partitions only need the watermark to trim, so a slow partition must not hold up the next manifest. */
   private notifyPartitions(layout: Layout): void {
-    if (this.publish.published <= this.publish.notified || Date.now() - this.publish.lastNotifyAt < NOTIFY_GAP_MS) return;
+    const now = Date.now();
+    if (this.publish.published <= this.publish.notified || (now >= this.publish.lastNotifyAt && now - this.publish.lastNotifyAt < NOTIFY_GAP_MS)) return;
     if (this.publish.notifying) {
       this.counters.skippedNotifies++;
       return;

@@ -173,7 +173,7 @@ export class FateIndexShardDO extends DurableObject<StorageEnv> implements Shard
       this.runningAlarm.woken = true;
     }
     const alarm = await this.ctx.storage.getAlarm();
-    if (alarm === null || alarm > now + delay) await this.ctx.storage.setAlarm(now + delay);
+    if (alarm === null || alarm < now || alarm > now + delay) await this.ctx.storage.setAlarm(now + delay);
   }
 
   private requireMeta(): Meta {
@@ -300,8 +300,23 @@ export class FateIndexShardDO extends DurableObject<StorageEnv> implements Shard
       graph: meta.graph, leaf: give, layout: meta.layout, watermark: meta.watermark, seq, facts: movedFacts,
       buckets: Object.fromEntries(moved.map(([bucket, refs]) => [String(bucket), refs])),
     });
-    const next = { ...meta, depth: meta.depth + 1, seq, facts: Math.max(0, meta.facts - movedFacts) };
+    const isolatedRows: { bucket: number; name: string }[] = [];
+    for (const [bucket, refs] of movedEntries) {
+      for (const ref of refs) {
+        if (keptNames.has(ref.name)) isolatedRows.push({ bucket, name: ref.name });
+      }
+    }
+    const nextSeq = isolatedRows.length > 0 ? Math.max(seq, meta.seq + 1) : seq;
+    const next = { ...meta, depth: meta.depth + 1, seq: nextSeq, facts: Math.max(0, meta.facts - movedFacts) };
     this.ctx.storage.transactionSync(() => {
+      // Moved bucket rows referencing a shared packed L0 segment (`keptNames`) were isolated into
+      // fresh R2 objects for `give`, while the published manifest (and active readers) may still
+      // name the original packed object until the post-split manifest is published and the grace
+      // window elapses. Retire them awaiting manifest confirmation instead of deleting them so
+      // `deleteRetired()` cannot prematurely delete the shared R2 object.
+      for (const { bucket, name } of isolatedRows) {
+        this.sql.exec("UPDATE segments SET retired_seq = ?, retired_at = NULL WHERE bucket = ? AND name = ? AND retired_at IS NULL AND retired_seq IS NULL", nextSeq, bucket, name);
+      }
       for (const [bucket] of moved) this.sql.exec("DELETE FROM segments WHERE bucket = ? AND retired_at IS NULL AND retired_seq IS NULL", bucket);
       this.writeMeta(next);
     });
@@ -380,7 +395,8 @@ export class FateIndexShardDO extends DurableObject<StorageEnv> implements Shard
       return;
     }
     const flushMs = settings(this.env).flushMs;
-    const baseNext = Math.max(now + 50, started + flushMs);
+    const effectiveStarted = started > now ? now : started;
+    const baseNext = Math.max(now + 50, effectiveStarted + flushMs);
     const nextAt = run.woken
       ? now + IMMEDIATE_WAKE_MS
       : behind

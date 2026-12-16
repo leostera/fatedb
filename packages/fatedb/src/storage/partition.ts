@@ -29,7 +29,7 @@ import {
 } from "./environment.js";
 import { BUCKETS, bucketOf, type StoredTx, type WireFact } from "./facts.js";
 import { Histogram, type HistogramData } from "../domain/histogram.js";
-import { epochOf, hash32, stampTs, wallEpoch, type Key } from "./keys.js";
+import { EPOCH_MS, epochOf, hash32, stampTs, wallEpoch, type Key } from "./keys.js";
 import { capFor, earlierHomes, floorOf, homeOf, newer, partitionCount, type PartitionLayout } from "./layout.js";
 import { MAX_CHUNK_BYTES, writeLogChunk, type LogRows } from "./log.js";
 
@@ -236,10 +236,10 @@ export class FatePartitionDO extends DurableObject<StorageEnv> implements Partit
     const now = Date.now();
     const immediate = options.immediate === true;
     if (immediate) {
-      if (now - this.lastImmediateStart < IMMEDIATE_INDEXER_EVERY_MS) return Promise.resolve();
+      if (now >= this.lastImmediateStart && now - this.lastImmediateStart < IMMEDIATE_INDEXER_EVERY_MS) return Promise.resolve();
       this.lastImmediateStart = now;
       this.lastIndexerStart = now;
-    } else if (!options.force && now - this.lastIndexerStart < START_INDEXER_EVERY_MS) {
+    } else if (!options.force && now >= this.lastIndexerStart && now - this.lastIndexerStart < START_INDEXER_EVERY_MS) {
       return Promise.resolve();
     } else {
       this.lastIndexerStart = now;
@@ -579,7 +579,19 @@ export class FatePartitionDO extends DurableObject<StorageEnv> implements Partit
     const hasUnindexed = lastRow !== undefined && lastRow.epochMax > input.from;
     const layout = this.known !== null && this.known.version > input.layout.version ? this.known : null;
     const shouldClose = hasUnindexed || input.forceClose !== false;
-    const closed = shouldClose ? Math.max(this.state.closed, wallEpoch(now) - 1) : this.state.closed;
+    // If wall clock stepped backward (or HLC stamped ahead of wallEpoch), still close rows that
+    // have aged at least EPOCH_MS so indexing & manifest publication never stall for the skew duration.
+    let agedEpoch = 0;
+    if (hasUnindexed) {
+      for (let i = this.rows.length - 1; i >= 0; i--) {
+        const row = this.rows[i];
+        if (row !== undefined && (now < row.createdAt || now - row.createdAt >= EPOCH_MS)) {
+          agedEpoch = row.epochMax;
+          break;
+        }
+      }
+    }
+    const closed = shouldClose ? Math.max(this.state.closed, wallEpoch(now) - 1, agedEpoch) : this.state.closed;
     if (shouldClose && closed > this.state.closed) {
       this.setState("closed", closed);
       this.state.closed = closed;
@@ -670,7 +682,7 @@ export class FatePartitionDO extends DurableObject<StorageEnv> implements Partit
     this.noteIndexed(input.watermark);
     if (this.rows.length > 0) this.ctx.waitUntil(this.scheduleCheck().catch(() => undefined));
     const now = Date.now();
-    if (now - this.work.lastTrim >= TRIM_EVERY_MS) {
+    if (now < this.work.lastTrim || now - this.work.lastTrim >= TRIM_EVERY_MS) {
       this.work.lastTrim = now;
       // The root does not wait for the archive: a slow PUT must not hold up its next manifest.
       this.ctx.waitUntil(this.trim(now).catch((error: unknown) => console.error(JSON.stringify({ event: "partition.trim_failed", partition: this.state.partition, error: String(error) }))));

@@ -78,15 +78,18 @@ export async function readManifest(env: StorageEnv, graph: string, fresh: boolea
     return read.manifest;
   }
   const freshLimit = Math.min(MANIFEST_TTL_MS, staleLimit);
+  const now = Date.now();
   const cached = held.get(graph);
-  const age = cached === undefined ? Infinity : Date.now() - cached.readAt;
-  if (cached !== undefined && age < freshLimit) return cached.manifest;
-  if (cached !== undefined && age < staleLimit) {
+  // Negative age means the wall clock stepped backward after caching: treat as expired.
+  const age = cached === undefined ? Infinity : now - cached.readAt;
+  if (cached !== undefined && age >= 0 && age < freshLimit) return cached.manifest;
+  if (cached !== undefined && age >= 0 && age < staleLimit) {
     scheduleRefresh(env, graph);
     return cached.manifest;
   }
   const resolved = await sharedRead(env, graph, staleLimit);
-  if (Date.now() - resolved.readAt >= staleLimit) {
+  const resolvedAge = Date.now() - resolved.readAt;
+  if (resolvedAge < 0 || resolvedAge >= staleLimit) {
     return hold(graph, await readFromR2(env, graph)).manifest;
   }
   return resolved.manifest;
@@ -105,9 +108,12 @@ function scheduleRefresh(env: StorageEnv, graph: string): void {
   refreshing.add(graph);
   inBackground(async () => {
     try {
-      const than = held.get(graph)?.readAt ?? -Infinity;
+      const now = Date.now();
+      const cached = held.get(graph);
+      const than = cached !== undefined && cached.readAt <= now ? cached.readAt : -Infinity;
       const colo = await readFromColo(env, graph);
-      if (colo !== null && colo.readAt > than && Date.now() - colo.readAt < MANIFEST_TTL_MS) {
+      const coloAge = colo === null ? Infinity : Date.now() - colo.readAt;
+      if (colo !== null && colo.readAt > than && coloAge >= 0 && coloAge < MANIFEST_TTL_MS) {
         hold(graph, colo);
         return;
       }
@@ -125,13 +131,15 @@ function scheduleRefresh(env: StorageEnv, graph: string): void {
  */
 async function readNewer(env: StorageEnv, graph: string, staleLimit: number): Promise<Held> {
   try {
-    const than = held.get(graph)?.readAt ?? -Infinity;
+    const now = Date.now();
+    const cached = held.get(graph);
+    const than = cached !== undefined && cached.readAt <= now ? cached.readAt : -Infinity;
     const colo = await readFromColo(env, graph);
     if (colo !== null) {
       const coloAge = Date.now() - colo.readAt;
       const freshLimit = Math.min(MANIFEST_TTL_MS, staleLimit);
-      if (coloAge < freshLimit && colo.readAt > than) return hold(graph, colo);
-      if (coloAge < staleLimit && colo.readAt >= than) {
+      if (coloAge >= 0 && coloAge < freshLimit && colo.readAt > than) return hold(graph, colo);
+      if (coloAge >= 0 && coloAge < staleLimit && colo.readAt >= than) {
         const stored = hold(graph, colo);
         if (coloAge >= freshLimit) scheduleRefresh(env, graph);
         return stored;
@@ -150,11 +158,15 @@ async function readFromColo(env: StorageEnv, graph: string): Promise<Held | null
   try {
     const hit = await cache.match(url);
     if (hit === undefined) return null;
-    // An entry without its read time is from before entries had one: at most MANIFEST_COLO_CACHE_SECONDS old.
-    const readAt = Number(hit.headers.get(READ_AT_HEADER) ?? Date.now() - MANIFEST_COLO_CACHE_SECONDS * 1_000);
+    const now = Date.now();
+    const rawReadAt = hit.headers.get(READ_AT_HEADER);
+    const readAt = rawReadAt === null ? now - MANIFEST_COLO_CACHE_SECONDS * 1_000 : Number(rawReadAt);
+    // A colo entry stamped in the future relative to this isolate's clock (clock skew / NTP step)
+    // cannot prove freshness: treat as a miss so R2 answers and overwrites the colo entry.
+    if (!Number.isSafeInteger(readAt) || readAt > now) return null;
     return {
       manifest: parseManifest(await hit.json()),
-      readAt: Number.isSafeInteger(readAt) ? Math.min(readAt, Date.now()) : Date.now() - MANIFEST_COLO_CACHE_SECONDS * 1_000,
+      readAt,
       order: 0,
     };
   } catch {
@@ -171,7 +183,7 @@ async function readFromR2(env: StorageEnv, graph: string): Promise<Held> {
   const manifest = object === null ? null : parseManifest(await object.json());
   const entry: Held = { manifest, readAt, order };
   const current = held.get(graph);
-  const superseded = current !== undefined && (current.readAt > readAt || (current.readAt === readAt && current.order > order));
+  const superseded = current !== undefined && isSuperseded(current, entry, Date.now());
   const regressed = manifest !== null && current?.manifest != null && manifest.watermark < current.manifest.watermark;
   const cache = coloCache();
   const url = manifestCacheUrl(env, graph);
@@ -187,10 +199,23 @@ async function readFromR2(env: StorageEnv, graph: string): Promise<Held> {
   return entry;
 }
 
+/** True when `current` should NOT be replaced by `entry`, immune to backward wall-clock jumps. */
+function isSuperseded(current: Held, entry: Held, now: number): boolean {
+  // Two reads initiated by this isolate: monotonic `order` is authoritative even if Date.now() stepped backward.
+  if (current.order > 0 && entry.order > 0) return current.order > entry.order;
+  if (current.manifest !== null && entry.manifest !== null) {
+    if (entry.manifest.watermark < current.manifest.watermark) return true;
+    if (entry.manifest.watermark > current.manifest.watermark) return false;
+  }
+  // If `current.readAt` is in the future relative to `now`, wall clock jumped backward; accept the fresh read.
+  if (current.readAt > now) return false;
+  return current.readAt > entry.readAt || (current.readAt === entry.readAt && current.order > entry.order);
+}
+
 /** Holds `entry` unless the isolate holds one from a later read, and answers with what it holds. */
 function hold(graph: string, entry: Held): Held {
   const current = held.get(graph);
-  if (current !== undefined && (current.readAt > entry.readAt || (current.readAt === entry.readAt && current.order > entry.order))) return current;
+  if (current !== undefined && isSuperseded(current, entry, Date.now())) return current;
   held.set(graph, entry);
   return entry;
 }
